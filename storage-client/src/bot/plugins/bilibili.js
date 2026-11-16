@@ -1286,6 +1286,51 @@ async function runYtDlp(args, { cwd, onOutput, signal } = {}) {
   });
 }
 
+// yt-dlp only reads Netscape cookies.txt, but the bot saves its bilibili login as
+// Playwright JSON. Hand yt-dlp a converted copy in the job's temp dir; yt-dlp also
+// writes cookies back on exit, so the original file must not be passed directly.
+async function ytDlpCookieArgs(tempDir) {
+  const cookieFile = String(process.env.BOT_BILIBILI_COOKIE_FILE || "").trim();
+  if (!cookieFile) {
+    return [];
+  }
+  const raw = await fs.promises.readFile(cookieFile, "utf-8").catch(() => "");
+  const trimmed = raw.trim();
+  if (!trimmed.startsWith("[") && !trimmed.startsWith("{")) {
+    return trimmed ? ["--cookies", cookieFile] : [];
+  }
+  let cookies = [];
+  try {
+    const parsed = JSON.parse(trimmed);
+    cookies = Array.isArray(parsed) ? parsed : Array.isArray(parsed?.cookies) ? parsed.cookies : [];
+  } catch {
+    return [];
+  }
+  const lines = ["# Netscape HTTP Cookie File"];
+  for (const item of cookies) {
+    if (!item?.name || !item?.domain) {
+      continue;
+    }
+    const domain = String(item.domain);
+    const expires = Number(item.expires) > 0 ? Math.floor(Number(item.expires)) : 0;
+    lines.push([
+      domain,
+      domain.startsWith(".") ? "TRUE" : "FALSE",
+      item.path || "/",
+      item.secure ? "TRUE" : "FALSE",
+      expires,
+      item.name,
+      item.value ?? ""
+    ].join("\t"));
+  }
+  if (lines.length === 1) {
+    return [];
+  }
+  const netscapeFile = path.join(tempDir, "bilibili-cookies.txt");
+  await fs.promises.writeFile(netscapeFile, `${lines.join("\n")}\n`, "utf8");
+  return ["--cookies", netscapeFile];
+}
+
 async function loadPlaywrightCookies(targetUrl) {
   const bilibiliCookieFile = String(process.env.BOT_BILIBILI_COOKIE_FILE || "").trim();
   if (!bilibiliCookieFile) {
@@ -1560,11 +1605,7 @@ async function readMetadata(source, tempDir, api, downloadOptions = {}) {
       }
     }
   }
-  const args = ["--dump-single-json", "--no-warnings", "--skip-download"];
-  const bilibiliCookieFile = String(process.env.BOT_BILIBILI_COOKIE_FILE || "").trim();
-  if (bilibiliCookieFile) {
-    args.push("--cookies", bilibiliCookieFile);
-  }
+  const args = ["--dump-single-json", "--no-warnings", "--skip-download", ...await ytDlpCookieArgs(tempDir)];
   args.push(source);
   const result = await runYtDlp(args, { cwd: tempDir });
   const lines = result.stdout.split(/\r?\n/).map((item) => item.trim()).filter(Boolean);
@@ -1745,11 +1786,7 @@ function buildYtDlpFormatSelector(quality = "") {
 
 async function downloadMediaWithYtDlp(source, tempDir, api, metadata = {}, downloadOptions = {}) {
   const outputTemplate = path.join(tempDir, "%(title).120B [%(id)s].%(ext)s");
-  const args = ["--newline", "--print", "after_move:filepath", "-o", outputTemplate];
-  const bilibiliCookieFile = String(process.env.BOT_BILIBILI_COOKIE_FILE || "").trim();
-  if (bilibiliCookieFile) {
-    args.push("--cookies", bilibiliCookieFile);
-  }
+  const args = ["--newline", "--print", "after_move:filepath", "-o", outputTemplate, ...await ytDlpCookieArgs(tempDir)];
   if (api.dependencies?.ffmpegPath && /[\\/]/.test(String(api.dependencies.ffmpegPath))) {
     args.push("--ffmpeg-location", path.dirname(String(api.dependencies.ffmpegPath)));
   }
