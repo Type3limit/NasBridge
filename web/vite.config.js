@@ -49,6 +49,12 @@ export default defineConfig({
         ws: true,
         changeOrigin: true,
         secure: false
+      },
+      "/fun/": {
+        target: process.env.VITE_FUN_PROXY_TARGET || "https://nasbridge.online",
+        changeOrigin: true,
+        secure: false,
+        ws: false
       }
     }
   }

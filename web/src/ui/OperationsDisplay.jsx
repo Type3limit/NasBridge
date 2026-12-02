@@ -1,5 +1,8 @@
+import { lazy, Suspense } from "react";
 import { sceneClass, tacticalArt } from "./tacticalArt";
 import MusicCommandBoard from "../components/MusicCommandBoard";
+
+const FunFeedBoard = lazy(() => import("../components/FunFeedBoard"));
 // Equipment slots are grayscale line art (black strokes on white). The theme
 // recolours them in CSS (.equipmentVisual / .tacTileArt), so a swap only needs
 // the import changed. Generated from refined-imagegen-prompts.json.
@@ -74,6 +77,16 @@ export function OperationsOverview({ onlineCount, clients, files, shares, upload
         </button></li>)}</ul> : <p className="tacEmptyLine">等待首个存储节点接入</p>}
       </div>
     </div>
+    <Suspense
+      fallback={
+        <div className="tacFunBoard">
+          <span className="industrialEyebrow">INTEL FEED / 乐子收集器</span>
+          <p className="tacEmptyLine">正在接入乐子信息流…</p>
+        </div>
+      }
+    >
+      <FunFeedBoard />
+    </Suspense>
   </section>;
 }
 

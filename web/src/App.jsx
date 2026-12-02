@@ -623,8 +623,8 @@ export default function App() {
   const [displayName, setDisplayName] = useState("");
   const [authMode, setAuthMode] = useState("login");
   const [filtersExpanded, setFiltersExpanded] = useState(false);
-  // Desktop opens on the command center; phones keep the file browser first.
-  const [activeWorkspaceTab, setActiveWorkspaceTab] = useState(() => (typeof window !== "undefined" && window.innerWidth > 760 ? "overview" : "explorer"));
+  // Both desktop and mobile open on the command center so scrolling down reaches the feed.
+  const [activeWorkspaceTab, setActiveWorkspaceTab] = useState("overview");
   // Which explorer card / row has its action strip pinned open (key of the entry).
   const [actionStripKey, setActionStripKey] = useState(null);
   const [navExpanded, setNavExpanded] = useState(() => typeof window !== "undefined" && window.innerWidth >= 1280);

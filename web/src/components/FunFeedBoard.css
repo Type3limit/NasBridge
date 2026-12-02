@@ -1,0 +1,1223 @@
+/* ==========================================================================
+   NasBridge Homepage Integrated FunnyCollector — Tactical Terminal Layer
+   Uses NasBridge tokens (tactical-tokens.css) for dark & light theme parity.
+   ========================================================================== */
+
+.tacFunBoard {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 22px 28px 28px;
+  margin-bottom: 84px;
+  border: 1px solid var(--stroke);
+  border-left: 4px solid var(--accent-solid);
+  background: var(--tac-panel);
+  color: var(--text);
+  scroll-margin-top: 12px;
+}
+
+.tacFunBoard::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 92px;
+  height: 3px;
+  background: var(--tac-hazard);
+  pointer-events: none;
+}
+
+.tacFunHeader {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--stroke-strong);
+}
+
+.tacFunHeaderTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 18px;
+}
+
+.tacFunBrandBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.tacFunTitleRow {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+}
+
+.tacFunTitleRow h3 {
+  margin: 0;
+  font: 700 22px/1.1 var(--tac-font-display);
+  letter-spacing: 1px;
+  color: var(--text);
+}
+
+.tacFunTelemetry {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font: 600 11px/1.2 var(--tac-font-mono);
+  color: var(--text-faint);
+}
+
+.tacFunDot {
+  width: 7px;
+  height: 7px;
+  background: var(--tac-cyan);
+  flex-shrink: 0;
+}
+
+.tacFunControls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tacFunLayoutKeys {
+  display: inline-flex;
+  align-items: stretch;
+  border: 1px solid var(--stroke-strong);
+  background: var(--surface-muted);
+}
+
+.tacFunKeyBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 11px;
+  border: 1px solid var(--stroke-strong);
+  border-radius: 0;
+  background: var(--surface-muted);
+  color: var(--text-soft);
+  font: 600 12px/1 var(--tac-font-display);
+  letter-spacing: 0.6px;
+  cursor: pointer;
+  white-space: nowrap;
+  text-decoration: none;
+  transition: background 0.14s, color 0.14s, border-color 0.14s;
+}
+
+.tacFunLayoutKeys .tacFunKeyBtn {
+  border: 0;
+  background: transparent;
+}
+
+.tacFunLayoutKeys .tacFunKeyBtn + .tacFunKeyBtn {
+  border-left: 1px solid var(--stroke-strong);
+}
+
+.tacFunKeyBtn:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+  border-color: var(--accent);
+}
+
+.tacFunKeyBtn.active {
+  background: var(--accent-solid);
+  border-color: var(--accent-solid);
+  color: var(--on-accent);
+  font-weight: 700;
+}
+
+.tacFunKeyCount {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 16px;
+  padding: 0 5px;
+  background: var(--accent-solid);
+  color: var(--on-accent);
+  font: 700 10px/1 var(--tac-font-mono);
+}
+
+.tacFunKeyBtn.active .tacFunKeyCount {
+  background: #111;
+  color: var(--accent-solid);
+}
+
+.tacFunPrimaryBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 0;
+  background: var(--accent-solid);
+  color: var(--on-accent);
+  font: 800 12.5px/1 var(--tac-font-display);
+  letter-spacing: 0.8px;
+  cursor: pointer;
+  white-space: nowrap;
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%);
+  transition: filter 0.14s;
+}
+
+.tacFunPrimaryBtn:hover {
+  filter: brightness(0.95);
+}
+
+.tacFunPrimaryBtn.spinning svg {
+  animation: tacFunSpin 0.7s linear infinite;
+}
+
+@keyframes tacFunSpin {
+  to { transform: rotate(360deg); }
+}
+
+.tacFunNavRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+}
+
+.tacFunTabs {
+  display: inline-flex;
+  align-items: stretch;
+  border: 1px solid var(--stroke);
+  background: var(--surface-muted);
+}
+
+.tacFunTab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text-soft);
+  font: 700 13px/1 var(--tac-font-display);
+  letter-spacing: 0.6px;
+  cursor: pointer;
+  transition: background 0.14s, color 0.14s;
+}
+
+.tacFunTab + .tacFunTab {
+  border-left: 1px solid var(--stroke);
+}
+
+.tacFunTab:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.tacFunTab.active {
+  background: var(--surface-strong);
+  color: var(--text);
+  box-shadow: inset 0 -2px 0 var(--accent-solid);
+}
+
+.tacFunTabBadge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 17px;
+  padding: 0 5px;
+  background: var(--tac-red);
+  color: #fff;
+  font: 700 10px/1 var(--tac-font-mono);
+}
+
+.tacFunTabDesc {
+  font: 500 12px/1.3 var(--tac-font-display);
+  color: var(--text-faint);
+}
+
+/* Channel filter chips */
+.tacFunChipsWrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  scrollbar-width: thin;
+}
+
+.tacFunChip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--stroke);
+  border-radius: 0;
+  background: var(--surface);
+  color: var(--text-soft);
+  font: 600 12px/1 var(--tac-font-display);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.14s, color 0.14s, background 0.14s;
+}
+
+.tacFunChip:hover {
+  border-color: var(--stroke-strong);
+  color: var(--text);
+}
+
+.tacFunChip.active {
+  background: var(--accent-solid);
+  border-color: var(--accent-solid);
+  color: var(--on-accent);
+  font-weight: 700;
+}
+
+.tacFunChipCount {
+  padding: 1px 4px;
+  background: var(--tac-red);
+  color: #fff;
+  font: 700 10px/1.1 var(--tac-font-mono);
+}
+
+.tacFunChip.active .tacFunChipCount {
+  background: #111;
+  color: var(--accent-solid);
+}
+
+/* Masonry & Single-Column Grids */
+.tacFunGrid {
+  width: 100%;
+  min-width: 0;
+}
+
+.tacFunGrid.isMasonry {
+  display: grid;
+  gap: 14px;
+  align-items: start;
+}
+
+.tacFunCol {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.tacFunGrid.isSingle {
+  max-width: 740px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* Cards */
+.tacFunCard {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 13px 14px 10px;
+  background: var(--surface);
+  border: 1px solid var(--stroke);
+  border-radius: 0;
+  transition: border-color 0.16s, opacity 0.18s ease, transform 0.18s ease;
+}
+
+.tacFunCard::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: var(--accent-solid);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.22s ease;
+  pointer-events: none;
+}
+
+.tacFunCard:hover {
+  border-color: var(--stroke-strong);
+}
+
+.tacFunCard:hover::after {
+  transform: scaleX(1);
+}
+
+.tacFunCard.isFocused {
+  border-color: var(--accent-solid);
+  box-shadow: inset 3px 0 0 var(--accent-solid);
+}
+
+.tacFunCard.dismissing {
+  opacity: 0;
+  transform: scale(0.98);
+  pointer-events: none;
+}
+
+.tacFunCardHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.tacFunCardHeadLeft {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  flex: 1;
+}
+
+.tacFunAvatar {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--stroke-strong);
+  font: 700 12px/1 var(--tac-font-mono);
+  color: #f4f6f8;
+  user-select: none;
+}
+
+.tacFunCardMetaWrap {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.tacFunChannel {
+  font: 700 13.5px/1.2 var(--tac-font-display);
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tacFunMeta {
+  font: 400 11px/1.25 var(--tac-font-mono);
+  color: var(--text-faint);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tacFunCardHeadRight {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+}
+
+.tacFunScore {
+  padding: 2px 7px;
+  border: 1px solid var(--stroke-strong);
+  background: var(--surface-muted);
+  color: var(--text-soft);
+  font: 700 11px/1.2 var(--tac-font-mono);
+  white-space: nowrap;
+}
+
+.tacFunScore.mid {
+  border-color: var(--accent);
+  background: var(--accent-bg);
+  color: var(--accent);
+}
+
+.tacFunScore.high {
+  border-color: var(--tac-red);
+  background: var(--danger-bg);
+  color: var(--tac-red);
+}
+
+.tacFunDismiss {
+  width: 24px;
+  height: 24px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-faint);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  font-size: 13px;
+  line-height: 1;
+}
+
+.tacFunDismiss:hover {
+  border-color: var(--stroke-strong);
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.tacFunDismiss.active {
+  border-color: var(--tac-red);
+  background: var(--danger-bg);
+  color: var(--tac-red);
+}
+
+/* Content */
+.tacFunContentWrap {
+  position: relative;
+  min-width: 0;
+}
+
+.tacFunContent {
+  min-width: 0;
+}
+
+.tacFunContent.blurred {
+  filter: blur(20px);
+  pointer-events: none;
+  user-select: none;
+  min-height: 68px;
+}
+
+.tacFunTitle {
+  margin: 0 0 5px;
+  font: 700 15px/1.4 var(--tac-font-display);
+  color: var(--text);
+  word-break: break-word;
+}
+
+.tacFunText {
+  margin: 0 0 4px;
+  color: var(--text-soft);
+  font: 400 13.5px/1.55 var(--tac-font-display);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.tacFunText.clamp {
+  display: -webkit-box;
+  -webkit-line-clamp: 6;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.tacFunLinkBtn {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--accent);
+  font: 600 12px/1.3 var(--tac-font-display);
+  cursor: pointer;
+}
+
+.tacFunLinkBtn:hover {
+  text-decoration: underline;
+}
+
+/* NSFW gate */
+.tacFunSensCover {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  border: 1px dashed var(--stroke-strong);
+  background: color-mix(in srgb, var(--surface-muted) 72%, transparent);
+  backdrop-filter: blur(5px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  color: var(--text);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.tacFunSensCover b {
+  font-size: 14px;
+  color: var(--accent);
+}
+
+/* Media grids & tiles */
+.tacFunMediaGrid {
+  display: grid;
+  gap: 4px;
+  margin: 6px 0 2px;
+}
+
+.tacFunMediaGrid.g1 { grid-template-columns: 1fr; }
+.tacFunMediaGrid.g2 { grid-template-columns: repeat(2, 1fr); }
+.tacFunMediaGrid.g3 { grid-template-columns: repeat(3, 1fr); }
+
+.tacFunTile {
+  position: relative;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border: 1px solid var(--stroke);
+  background: var(--surface-muted);
+  cursor: pointer;
+}
+
+.tacFunTile.remote {
+  width: 140px;
+  aspect-ratio: 4 / 3;
+}
+
+.tacFunTile > img,
+.tacFunTile > video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: filter 0.15s;
+}
+
+.tacFunTile.single.kind-image {
+  width: 100%;
+  aspect-ratio: auto !important;
+  max-height: none;
+  background: var(--surface-muted);
+}
+
+.tacFunTile.single.kind-image > img {
+  position: static;
+  width: 100%;
+  height: auto;
+  object-fit: contain;
+  display: block;
+}
+
+.tacFunGrid.isMasonry .tacFunTile.single.kind-image > img {
+  max-height: 460px;
+  object-fit: cover;
+}
+
+.tacFunGrid.isSingle .tacFunTile.single.kind-image {
+  max-width: 560px;
+}
+
+.tacFunTile.single.kind-image.isTall:not(.expanded) {
+  max-height: 62dvh;
+  overflow: hidden;
+}
+
+.tacFunGrid.isMasonry .tacFunTile.single.kind-image.isTall:not(.expanded) {
+  max-height: 420px;
+}
+
+.tacFunTile.single.kind-image.isTall:not(.expanded)::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 54px;
+  background: linear-gradient(to top, rgba(7, 9, 12, 0.72), transparent);
+  pointer-events: none;
+}
+
+.tacFunTallExpandBtn {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  transform: translateX(-50%);
+  z-index: 4;
+  border: 1px solid var(--accent-solid);
+  background: rgba(7, 9, 12, 0.86);
+  color: var(--accent-solid);
+  padding: 4px 12px;
+  font: 700 11.5px/1.2 var(--tac-font-display);
+  cursor: pointer;
+}
+
+.tacFunTile.single.kind-video,
+.tacFunTile.single.kind-animation {
+  width: 100%;
+  max-height: 420px;
+}
+
+.tacFunGrid.isSingle .tacFunTile.single.kind-video,
+.tacFunGrid.isSingle .tacFunTile.single.kind-animation {
+  max-width: 560px;
+}
+
+.tacFunTilePh {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font: 700 12px var(--tac-font-mono);
+  color: var(--text-faint);
+}
+
+.tacFunPlay {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 42px;
+  height: 42px;
+  margin: -21px 0 0 -21px;
+  border: 1.5px solid var(--accent-solid);
+  background: rgba(7, 9, 12, 0.76);
+  color: var(--accent-solid);
+  display: grid;
+  place-items: center;
+  font-size: 16px;
+  padding-left: 3px;
+  pointer-events: none;
+}
+
+.tacFunPlay.big {
+  width: 52px;
+  height: 52px;
+  margin: -26px 0 0 -26px;
+  font-size: 20px;
+}
+
+.tacFunBadge {
+  position: absolute;
+  left: 6px;
+  bottom: 6px;
+  padding: 2px 6px;
+  background: rgba(7, 9, 12, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #f2f4f6;
+  font: 700 10.5px/1.3 var(--tac-font-mono);
+  pointer-events: none;
+}
+
+.tacFunBadge.dur {
+  left: auto;
+  right: 6px;
+}
+
+.tacFunEmbed {
+  aspect-ratio: 16 / 9;
+  width: 100%;
+  margin: 6px 0 2px;
+}
+
+.tacFunEmbed iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+/* Stealth blur */
+.tacFunBoard.stealth .tacFunTile:not(.peek) > img,
+.tacFunBoard.stealth .tacFunTile:not(.peek) > video {
+  filter: blur(18px) saturate(0.4);
+}
+
+@media (hover: hover) {
+  .tacFunBoard.stealth .tacFunTile:hover > img,
+  .tacFunBoard.stealth .tacFunTile:hover > video {
+    filter: none;
+  }
+}
+
+/* Meta strip & Explain */
+.tacFunMetaStrip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+}
+
+.tacFunMetricPill {
+  padding: 2px 6px;
+  border: 1px solid var(--stroke);
+  background: var(--surface-muted);
+  color: var(--text-soft);
+  font: 500 11px/1.2 var(--tac-font-mono);
+}
+
+.tacFunMetricPill.rank {
+  border-color: var(--tac-red);
+  color: var(--tac-red);
+  font-weight: 700;
+}
+
+.tacFunCat {
+  color: var(--text-faint);
+  font: 600 11px/1.2 var(--tac-font-display);
+}
+
+.tacFunTagChip {
+  padding: 2px 6px;
+  border: 1px solid var(--stroke);
+  background: var(--accent-bg);
+  color: var(--accent);
+  font: 600 11px/1.2 var(--tac-font-display);
+}
+
+.tacFunExplain {
+  font-size: 12.5px;
+}
+
+.tacFunExplain summary {
+  cursor: pointer;
+  color: var(--accent);
+  width: fit-content;
+  font-weight: 600;
+  list-style: none;
+}
+
+.tacFunExplain summary::-webkit-details-marker {
+  display: none;
+}
+
+.tacFunExplain summary::after {
+  content: " ▾";
+  font-size: 11px;
+}
+
+.tacFunExplain[open] summary::after {
+  content: " ▴";
+}
+
+.tacFunExplainBody {
+  margin-top: 5px;
+  padding: 8px 10px;
+  border: 1px solid var(--stroke);
+  border-left: 2px solid var(--accent-solid);
+  background: var(--surface-muted);
+  color: var(--text-soft);
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+
+/* Default-expanded comments */
+.tacFunComments {
+  padding: 8px 10px;
+  border: 1px solid var(--stroke);
+  background: var(--surface-muted);
+  font-size: 12.5px;
+}
+
+.tacFunCommentsHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+  font: 700 11px/1.2 var(--tac-font-mono);
+  color: var(--text-faint);
+}
+
+.tacFunComment {
+  padding: 2px 0;
+  line-height: 1.48;
+  word-break: break-word;
+}
+
+.tacFunCommentAuthor {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.tacFunCommentText {
+  color: var(--text-soft);
+}
+
+.tacFunCommentLikes {
+  color: var(--text-faint);
+  font: 500 11px var(--tac-font-mono);
+}
+
+/* Card footer actions */
+.tacFunActions {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  border: 1px solid var(--stroke);
+  background: var(--surface-muted);
+  margin-top: 2px;
+}
+
+.tacFunAct {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: var(--text-soft);
+  font: 600 12px/1 var(--tac-font-display);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.14s, color 0.14s;
+}
+
+.tacFunAct + .tacFunAct {
+  border-left: 1px solid var(--stroke);
+}
+
+.tacFunAct:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.tacFunAct.upOn {
+  background: var(--success-bg);
+  color: var(--success);
+  font-weight: 700;
+}
+
+.tacFunAct.favOn {
+  background: var(--accent-bg);
+  color: var(--accent);
+  font-weight: 700;
+}
+
+/* Status & empty state */
+.tacFunStatus {
+  text-align: center;
+  color: var(--text-faint);
+  font: 500 12.5px/1.5 var(--tac-font-mono);
+  padding: 14px 12px 6px;
+}
+
+.tacFunEmptyBox {
+  max-width: 440px;
+  margin: 10px auto;
+  padding: 22px 20px;
+  border: 1px solid var(--stroke-strong);
+  border-left: 3px solid var(--accent-solid);
+  background: var(--surface);
+  text-align: center;
+}
+
+.tacFunEmptyBox h4 {
+  margin: 0 0 6px;
+  font: 700 16px/1.3 var(--tac-font-display);
+  color: var(--text);
+}
+
+.tacFunEmptyBox p {
+  margin: 0 0 14px;
+  font-size: 13px;
+  color: var(--text-soft);
+}
+
+.tacFunEmptyBtns {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.tacFunSentinel {
+  height: 1px;
+}
+
+/* ---------- Portal Overlays (Detail Modal, Recent Modal, Lightbox, Toast) ---------- */
+.tacFunOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: var(--overlay);
+  backdrop-filter: blur(4px);
+}
+
+.tacFunOverlay.detail {
+  z-index: 1210;
+}
+
+.tacFunOverlay.lightbox {
+  z-index: 1220;
+  background: rgba(5, 7, 10, 0.94);
+  padding: 0;
+  display: grid;
+  place-items: center;
+  touch-action: pan-y;
+}
+
+.tacFunModalCard {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1px solid var(--stroke-strong);
+  border-top: 3px solid var(--accent-solid);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+  color: var(--text);
+}
+
+.tacFunDetailCard {
+  width: min(960px, 100%);
+  max-height: min(88dvh, 780px);
+}
+
+.tacFunDetailCard .tacFunCardHead {
+  padding-right: 40px;
+}
+
+.tacFunModalClose {
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--stroke-strong);
+  background: var(--surface-muted);
+  color: var(--text);
+  display: grid;
+  place-items: center;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.tacFunModalClose:hover {
+  background: var(--accent-solid);
+  border-color: var(--accent-solid);
+  color: var(--on-accent);
+}
+
+.tacFunDetailClose {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 6;
+}
+
+.tacFunDetailSplit {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 370px;
+  min-height: 0;
+  height: min(88dvh, 760px);
+}
+
+.tacFunDetailMediaPane {
+  background: #07090c;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  overflow-y: auto;
+  align-items: center;
+  justify-content: center;
+}
+
+.tacFunDetailMediaPane img,
+.tacFunDetailMediaPane video {
+  max-width: 100%;
+  max-height: 76dvh;
+  object-fit: contain;
+  border: 1px solid var(--stroke);
+}
+
+.tacFunDetailInfoPane {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  padding: 16px;
+  border-left: 1px solid var(--stroke-strong);
+  overflow-y: auto;
+}
+
+.tacFunDetailSinglePane {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px 20px;
+  overflow-y: auto;
+}
+
+.tacFunRecentCard {
+  width: min(560px, 100%);
+  max-height: 82dvh;
+}
+
+.tacFunModalHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--stroke-strong);
+  background: var(--surface-strong);
+}
+
+.tacFunModalHead span {
+  font: 700 15px/1.2 var(--tac-font-display);
+}
+
+.tacFunRecentBody {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px 16px;
+  overflow-y: auto;
+}
+
+.tacFunRecentRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  border: 1px solid var(--stroke);
+  background: var(--surface-muted);
+  cursor: pointer;
+}
+
+.tacFunRecentRow:hover {
+  border-color: var(--accent);
+}
+
+.tacFunRecentThumb {
+  width: 48px;
+  height: 48px;
+  object-fit: cover;
+  flex: none;
+  border: 1px solid var(--stroke);
+}
+
+.tacFunRecentInfo {
+  flex: 1;
+  min-width: 0;
+}
+
+.tacFunRecentTitle {
+  font: 600 13.5px/1.3 var(--tac-font-display);
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tacFunRecentSub {
+  margin-top: 2px;
+  font: 400 11px/1.3 var(--tac-font-mono);
+  color: var(--text-faint);
+}
+
+/* Lightbox */
+.tacFunLbStage {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+}
+
+.tacFunLbStage img {
+  max-width: 100vw;
+  max-height: 100dvh;
+  object-fit: contain;
+  user-select: none;
+}
+
+.tacFunLbStage video {
+  max-width: min(100vw, 1080px);
+  max-height: 88dvh;
+  width: 100%;
+  background: #000;
+  outline: none;
+}
+
+.tacFunLbBtn {
+  position: absolute;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(13, 16, 20, 0.8);
+  color: #f4f6f8;
+  width: 42px;
+  height: 42px;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+
+.tacFunLbBtn:hover {
+  background: var(--accent-solid);
+  border-color: var(--accent-solid);
+  color: #111;
+}
+
+.tacFunLbBtn.close { top: max(12px, env(safe-area-inset-top)); right: 12px; font-size: 18px; }
+.tacFunLbBtn.prev { left: 12px; top: 50%; margin-top: -21px; }
+.tacFunLbBtn.next { right: 12px; top: 50%; margin-top: -21px; }
+
+.tacFunLbCount {
+  position: absolute;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  left: 0;
+  right: 0;
+  text-align: center;
+  color: #e9edf0;
+  font: 700 12.5px/1 var(--tac-font-mono);
+  pointer-events: none;
+}
+
+.tacFunToast {
+  position: fixed;
+  left: 50%;
+  bottom: max(84px, calc(env(safe-area-inset-bottom) + 76px));
+  transform: translateX(-50%);
+  z-index: 1240;
+  padding: 8px 16px;
+  border: 1px solid var(--accent-solid);
+  border-left: 4px solid var(--accent-solid);
+  background: var(--surface-strong);
+  color: var(--text);
+  font: 600 12.5px/1.2 var(--tac-font-display);
+  white-space: nowrap;
+  box-shadow: var(--shadow-md);
+}
+
+/* Responsive */
+@media (max-width: 859px) {
+  .tacFunOverlay { padding: 10px; }
+  .tacFunDetailSplit { grid-template-columns: 1fr; height: auto; }
+  .tacFunDetailMediaPane { max-height: 50dvh; }
+  .tacFunDetailInfoPane { border-left: 0; border-top: 1px solid var(--stroke-strong); }
+}
+
+@media (max-width: 760px) {
+  .tacFunBoard {
+    padding: 14px 12px 24px;
+    margin-bottom: 12px;
+    gap: 12px;
+  }
+
+  .tacFunLayoutKeys {
+    display: none;
+  }
+
+  .tacFunTitleRow h3 {
+    font-size: 19px;
+  }
+
+  .tacFunTab {
+    padding: 0 12px;
+    height: 34px;
+  }
+
+  .tacFunTabDesc {
+    display: none;
+  }
+
+  .tacFunCard {
+    padding: 11px 11px 9px;
+  }
+}

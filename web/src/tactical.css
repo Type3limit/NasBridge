@@ -192,6 +192,10 @@
 /* ---------- 7. Command center ---------- */
 .tacPage .tacHome { display: flex; flex-direction: column; gap: 28px; overflow-y: auto; overflow-x: hidden; padding: 0 2px 28px 0; animation: none; }
 .tacStage:not(.mobile) > .tacHome { margin-top: -110px; }
+.tacPage .mainCanvas:has(.tacHome) { overflow-y: auto; overflow-x: hidden; }
+.tacPage .mainCanvas:has(.tacHome) .tacStage.withMast { flex: 0 0 auto; min-height: 100%; }
+.tacPage .mainCanvas:has(.tacHome) .tacStage.withMast > .tacWipe { bottom: auto; height: 100dvh; }
+.tacPage .tacStage:not(.mobile) > .tacHome { overflow: visible; flex: 0 0 auto; }
 .tacHomeHeading { display: flex; align-items: flex-end; justify-content: flex-end; gap: 18px; flex-wrap: wrap; min-height: 82px; padding: 0; border: 0; pointer-events: none; }
 .tacHomeHeading > * { pointer-events: auto; }
 .tacHomeTitle { display: flex; flex-direction: column; gap: 6px; margin-right: auto; }
