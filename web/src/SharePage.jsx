@@ -412,6 +412,7 @@ export default function SharePage() {
             path: target.path,
             hlsId: hlsResult.hlsId,
             manifest: hlsResult.manifest,
+            inProgress: Boolean(hlsResult.inProgress),
             codec: hlsResult.codec || "",
             profile: hlsResult.profile || requestedHlsProfile,
             availableProfiles: Array.isArray(hlsResult.availableProfiles) ? hlsResult.availableProfiles : [],

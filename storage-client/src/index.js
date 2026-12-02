@@ -17,6 +17,21 @@ import { parseModelRef } from "./bot/tools/llmClient.js";
 import { createPeerSync } from "./peerSync.js";
 import { createSyncReceiver } from './syncReceiver.js';
 import { createSyncGroupManager } from './syncGroupManager.js';
+import {
+  buildStorageIceServers,
+  collectIgnoredCandidateAddresses,
+  extractCandidateAddress,
+  extractCandidateType,
+  partitionDelayedCandidates,
+  shouldSkipIceCandidate
+} from "./p2pIceHelpers.js";
+import {
+  createPrioritySemaphore,
+  createSerialWarmupQueue,
+  isManifestComplete,
+  isProgressiveManifestReady,
+  parseManifestSegments
+} from "./hls/progressiveHelpers.js";
 
 const wrtc = wrtcPkg?.default ?? wrtcPkg;
 const { RTCPeerConnection, RTCSessionDescription, RTCIceCandidate } = wrtc;
@@ -53,6 +68,9 @@ const hlsVideoCodec = process.env.HLS_VIDEO_CODEC || "auto";
 const transcodePreferGpu = process.env.TRANSCODE_PREFER_GPU !== "0";
 const hlsNvencPreset = process.env.HLS_NVENC_PRESET || "p2";
 const hlsNvencUseCudaPipeline = process.env.HLS_NVENC_USE_CUDA_PIPELINE === "1";
+const hlsMaxCpuThreads = Math.max(1, Math.min(16, Math.floor(Number(process.env.HLS_MAX_CPU_THREADS || 4) || 4)));
+const hlsMaxConcurrentTranscodes = Math.max(1, Math.min(4, Math.floor(Number(process.env.HLS_MAX_CONCURRENT_TRANSCODES || 1) || 1)));
+const hlsProgressiveMinSegments = Math.max(1, Math.min(10, Math.floor(Number(process.env.HLS_PROGRESSIVE_MIN_SEGMENTS || 2) || 2)));
 const wsReconnectDelayMs = Number(process.env.WS_RECONNECT_DELAY_MS || 3000);
 const iceCandidatePoolSize = Math.max(0, Math.min(10, Math.floor(Number(process.env.ICE_CANDIDATE_POOL_SIZE || 2) || 0)));
 function readCandidateDelayMs(value, fallback = 0) {
@@ -103,77 +121,11 @@ if (!shareJwtSecret) {
 }
 
 function buildIceServers() {
-  const servers = [];
-
-  // Normalise URLs: auto-prepend scheme if the user omitted it in .env
-  const normaliseStun = (u) => (u && !u.includes(":") ? `stun:${u}` : u);
-  const normaliseTurn = (u) => (u && !/^turns?:/.test(u) ? `turn:${u}` : u);
-
-  if (process.env.STUN_URL) {
-    servers.push({ urls: [normaliseStun(process.env.STUN_URL)] });
-  }
-  if (process.env.TURN_URL && process.env.TURN_USERNAME && process.env.TURN_CREDENTIAL) {
-    servers.push({
-      urls: [normaliseTurn(process.env.TURN_URL)],
-      username: process.env.TURN_USERNAME,
-      credential: process.env.TURN_CREDENTIAL
-    });
-  }
-  if (!servers.length) {
-    servers.push({ urls: ["stun:stun.l.google.com:19302"] });
-  }
-  return servers;
-}
-
-function extractCandidateAddress(candidate) {
-  const direct = String(candidate?.address || candidate?.ip || "").trim();
-  if (direct) {
-    return direct;
-  }
-  const parts = String(candidate?.candidate || "").trim().split(/\s+/);
-  return String(parts[4] || "").trim();
-}
-
-function extractCandidateType(candidate) {
-  const direct = String(candidate?.type || candidate?.candidateType || "").trim();
-  if (direct) {
-    return direct;
-  }
-  const parts = String(candidate?.candidate || "").trim().split(/\s+/);
-  const typeIndex = parts.indexOf("typ");
-  return typeIndex >= 0 ? String(parts[typeIndex + 1] || "").trim() : "";
-}
-
-function isLoopbackCandidateAddress(address = "") {
-  const value = String(address || "").trim().toLowerCase();
-  return value === "127.0.0.1" || value === "::1" || value === "localhost";
-}
-
-function isLinkLocalCandidateAddress(address = "") {
-  const value = String(address || "").trim().toLowerCase();
-  return value.startsWith("169.254.") || value.startsWith("fe80:");
+  return buildStorageIceServers(process.env);
 }
 
 function buildIgnoredHostCandidateAddresses() {
-  const ignored = new Set();
-  const interfaces = os.networkInterfaces?.() || {};
-  const virtualNamePattern = /(docker|wsl|hyper-v|vethernet|vmware|virtualbox|vboxnet|virbr|br-)/i;
-  for (const [name, addresses] of Object.entries(interfaces)) {
-    if (!virtualNamePattern.test(name)) {
-      continue;
-    }
-    for (const address of addresses || []) {
-      const family = String(address?.family || "").toLowerCase();
-      if (family && family !== "ipv4" && family !== "ipv6") {
-        continue;
-      }
-      const value = String(address?.address || "").trim();
-      if (value) {
-        ignored.add(value);
-      }
-    }
-  }
-  return ignored;
+  return collectIgnoredCandidateAddresses(os.networkInterfaces?.() || {});
 }
 
 function getCandidateSignalDelayMs(candidateType) {
@@ -190,6 +142,9 @@ const ignoredHostCandidateAddresses = buildIgnoredHostCandidateAddresses();
 
 const iceServers = buildIceServers();
 logInfo("[rtc] iceServers configured:", JSON.stringify(iceServers.map((s) => s.urls)));
+if (ignoredHostCandidateAddresses.size > 0) {
+  console.log("[storage-client] [rtc] ignored virtual/TUN addresses:", [...ignoredHostCandidateAddresses].join(", "));
+}
 
 if (!serverBaseUrl || !registrationKey || !storageRoot) {
   throw new Error("SERVER_BASE_URL, REGISTRATION_KEY and STORAGE_ROOT are required");
@@ -209,6 +164,8 @@ const state = {
   previewJobs: new Map(),
   hlsJobs: new Map(),
   hlsIndex: new Map(),
+  knownVideoFiles: new Map(),
+  knownVideoFilesInitialized: false,
   hlsPersistentIndex: null,
   hlsPersistentIndexLoaded: false,
   hlsPersistentIndexWrite: Promise.resolve(),
@@ -852,6 +809,7 @@ async function ensureBotRuntime() {
     appDataRoot: botAppDataRoot,
     dependencies: {
       syncFiles,
+      scheduleHlsWarmup,
       listLibraryFiles: listLocalLibraryFilesForBot,
       ffmpegPath,
       ffprobePath,
@@ -1219,6 +1177,12 @@ function trackMediaProcess(proc, meta = {}) {
 
 function spawnObservedProcess(command, args, options, meta = {}) {
   const proc = spawn(command, args, options);
+  if (meta?.kind === "ffmpeg" && proc?.pid) {
+    try {
+      os.setPriority(proc.pid, os.constants.priority.PRIORITY_BELOW_NORMAL);
+    } catch {
+    }
+  }
   return trackMediaProcess(proc, { ...meta, command });
 }
 
@@ -1381,9 +1345,48 @@ async function cleanupExpiredCacheEntries() {
   }
 
   await removeExpiredChildren(path.join(storageRoot, previewCacheDirName), previewCacheMaxAgeMs, false);
+  await cleanupIncompleteHlsDirs();
   pruneBotJobStatusCache(now);
   await pruneTransientHlsIndex(now);
   await prunePersistentHlsIndex(now);
+}
+
+async function cleanupIncompleteHlsDirs() {
+  const hlsRoot = getHlsCacheRoot();
+  let entries = [];
+  try {
+    entries = await fs.promises.readdir(hlsRoot, { withFileTypes: true });
+  } catch {
+    return;
+  }
+  for (const entry of entries) {
+    if (!entry.isDirectory()) {
+      continue;
+    }
+    const dirName = entry.name;
+    const dirPath = path.join(hlsRoot, dirName);
+    if (dirName.includes(".tmp-")) {
+      await fs.promises.rm(dirPath, { recursive: true, force: true }).catch(() => {});
+      continue;
+    }
+    if (state.hlsJobs.has(dirName)) {
+      continue;
+    }
+    try {
+      const manifest = await fs.promises.readFile(path.join(dirPath, "index.m3u8"), "utf8");
+      if (!isManifestComplete(manifest)) {
+        const stat = await fs.promises.stat(dirPath);
+        if (Date.now() - Number(stat.mtimeMs || 0) > 60_000) {
+          await fs.promises.rm(dirPath, { recursive: true, force: true }).catch(() => {});
+        }
+      }
+    } catch {
+      const stat = await fs.promises.stat(dirPath).catch(() => null);
+      if (stat && Date.now() - Number(stat.mtimeMs || 0) > 60_000) {
+        await fs.promises.rm(dirPath, { recursive: true, force: true }).catch(() => {});
+      }
+    }
+  }
 }
 
 async function getCodecCandidates(context = "") {
@@ -1569,11 +1572,13 @@ function buildCodecArgs(codec, quality = "preview", options = {}) {
     "-preset",
     "veryfast",
     "-threads",
-    "4",
+    String(hlsMaxCpuThreads),
     "-crf",
     isFull ? "23" : "28"
   ];
 }
+
+const transcodeSemaphore = createPrioritySemaphore(hlsMaxConcurrentTranscodes);
 
 // Returns { codec, width, height, level } for the first video stream, or null on error.
 async function probeVideoStream(inputFile) {
@@ -2017,11 +2022,12 @@ function schedulePreviewWarmup(absolutePath) {
     .catch((error) => logWarn("preview-warmup-failed", error.message || error));
 }
 
-async function generateSingleBitrateHls(inputFile, outputDir, profile = "720p", onProgress) {
+async function generateSingleBitrateHls(inputFile, outputDir, profile = "720p", onProgress, options = {}) {
   await fs.promises.mkdir(outputDir, { recursive: true });
   const playlistPath = path.join(outputDir, "index.m3u8");
   const segmentPattern = path.join(outputDir, "seg-%05d.ts");
   const startedAt = Date.now();
+  const priority = Number(options?.priority || 0);
   const durationSeconds = await getMediaDurationSeconds(inputFile, "hls-duration");
   onProgress?.({ stage: "preparing", progress: 0, message: "正在生成 HLS 预览" });
 
@@ -2046,6 +2052,9 @@ async function generateSingleBitrateHls(inputFile, outputDir, profile = "720p", 
     inputVideo: videoInfo || null,
     canCopy,
     allowGpuHlsEncoding,
+    hlsNvencUseCudaPipeline,
+    hlsMaxCpuThreads,
+    hlsMaxConcurrentTranscodes,
     preferredCodec: String(hlsVideoCodec || "auto"),
     gpuCooldownHit: initialGpuCooldownHits.length > 0,
     gpuCooldown: initialGpuCooldownHits,
@@ -2065,8 +2074,8 @@ async function generateSingleBitrateHls(inputFile, outputDir, profile = "720p", 
           "-b:a", "128k",
           "-f", "hls",
           "-hls_time", "4",
-          "-hls_playlist_type", "vod",
-          "-hls_flags", "independent_segments",
+          "-hls_playlist_type", "event",
+          "-hls_flags", "independent_segments+temp_file",
           "-hls_segment_filename", segmentPattern,
           playlistPath
         ];
@@ -2102,79 +2111,128 @@ async function generateSingleBitrateHls(inputFile, outputDir, profile = "720p", 
 
   let selectedCodec = "";
   let lastReportedProgress;
-  await runFfmpegWithCodecFallback(
-    (codec) => {
-      const codecArgs = buildCodecArgs(codec, "hls", {
-        profile: profileSpec.id,
-        targetHeight: profileSpec.height
-      });
-      const hwaccelArgs =
-        codec === "h264_nvenc" && hlsNvencUseCudaPipeline
-          ? ["-hwaccel", "cuda", "-hwaccel_output_format", "cuda"]
-          : [];
-      const videoFilter = codec === "h264_nvenc"
-        ? (hlsNvencUseCudaPipeline ? `scale_cuda=-2:${profileSpec.height}` : `scale=-2:${profileSpec.height},format=nv12`)
-        : `scale=-2:${profileSpec.height}`;
-      const pixelFormatArgs = codec === "h264_nvenc"
-        ? []
-        : ["-pix_fmt", "yuv420p"];
-      return [
-        "-y",
-        ...hwaccelArgs,
-        "-i",
-        inputFile,
-        "-vf",
-        videoFilter,
-        ...pixelFormatArgs,
-        "-force_key_frames",
-        "expr:gte(t,n_forced*2)",
-        ...codecArgs,
-        "-g",
-        "48",
-        "-keyint_min",
-        "48",
-        "-sc_threshold",
-        "0",
-        "-bsf:v",
-        "h264_mp4toannexb",
-        "-c:a",
-        "aac",
-        "-b:a",
-        profileSpec.audioBitrate || "128k",
-        "-f",
-        "hls",
-        "-hls_time",
-        "4",
-        "-hls_playlist_type",
-        "vod",
-        "-hls_flags",
-        "independent_segments",
-        "-hls_segment_filename",
-        segmentPattern,
-        playlistPath
-      ];
-    },
-    {
-      context: hlsContext,
-      sourcePath: inputFile,
-      onCodecSelected: (codec) => {
-        selectedCodec = codec;
-        lastReportedProgress = undefined;
-      },
-      onProgress: (text) => {
-        const progress = extractProgressFromFfmpegLog(text, durationSeconds);
-        if (progress === lastReportedProgress) return;
+  const resetOutputDirForRetry = async () => {
+    await fs.promises.rm(outputDir, { recursive: true, force: true });
+    await fs.promises.mkdir(outputDir, { recursive: true });
+  };
+
+  const buildHlsEncodeArgs = (codec, useCudaFullPipeline) => {
+    const codecArgs = buildCodecArgs(codec, "hls", {
+      profile: profileSpec.id,
+      targetHeight: profileSpec.height
+    });
+    const isNvencCuda = codec === "h264_nvenc" && useCudaFullPipeline;
+    const hwaccelArgs = isNvencCuda
+      ? ["-hwaccel", "cuda", "-hwaccel_output_format", "cuda"]
+      : ["-threads", String(hlsMaxCpuThreads), "-filter_threads", String(Math.min(2, hlsMaxCpuThreads))];
+    const videoFilter = codec === "h264_nvenc"
+      ? (isNvencCuda ? `scale_cuda=-2:${profileSpec.height}:format=nv12` : `scale=-2:${profileSpec.height},format=nv12`)
+      : `scale=-2:${profileSpec.height}`;
+    const pixelFormatArgs = codec === "h264_nvenc"
+      ? []
+      : ["-pix_fmt", "yuv420p"];
+    return [
+      "-y",
+      ...hwaccelArgs,
+      "-i",
+      inputFile,
+      "-vf",
+      videoFilter,
+      ...pixelFormatArgs,
+      "-force_key_frames",
+      "expr:gte(t,n_forced*2)",
+      ...codecArgs,
+      "-g",
+      "48",
+      "-keyint_min",
+      "48",
+      "-sc_threshold",
+      "0",
+      "-bsf:v",
+      "h264_mp4toannexb",
+      "-c:a",
+      "aac",
+      "-b:a",
+      profileSpec.audioBitrate || "128k",
+      "-f",
+      "hls",
+      "-hls_time",
+      "4",
+      "-hls_playlist_type",
+      "event",
+      "-hls_flags",
+      "independent_segments+temp_file",
+      "-hls_segment_filename",
+      segmentPattern,
+      playlistPath
+    ];
+  };
+
+  const runSingleFfmpegAttempt = (args, attemptContext) => new Promise((resolve, reject) => {
+    const proc = spawnObservedProcess(ffmpegPath, args, { stdio: ["ignore", "ignore", "pipe"] }, { kind: "ffmpeg", context: attemptContext, path: inputFile });
+    let stderr = "";
+    proc.stderr.on("data", (chunk) => {
+      const text = chunk.toString();
+      stderr += text;
+      const progress = extractProgressFromFfmpegLog(text, durationSeconds);
+      if (progress !== lastReportedProgress && progress !== null) {
         lastReportedProgress = progress;
         onProgress?.({
           stage: "transcoding",
           progress,
-          message: progress != null
-            ? `正在切分视频片段 ${progress}%`
-            : "正在切分视频片段"
+          message: `正在切分视频片段 ${progress}%`
         });
       }
+    });
+    proc.on("error", (error) => reject(new Error(`ffmpeg launch failed: ${error.message}`)));
+    proc.on("close", (code) => {
+      if (code === 0) {
+        resolve();
+      } else {
+        reject(new Error(`ffmpeg ${attemptContext} failed with code ${code}: ${stderr.slice(-400)}`));
+      }
+    });
+  });
+
+  await transcodeSemaphore.acquire(priority);
+  try {
+    const candidates = await getCodecCandidates(hlsContext);
+    logInfo("[ffmpeg] codec-candidates", JSON.stringify({ context: hlsContext, candidates }));
+    let lastError = null;
+    for (const codec of candidates) {
+      lastReportedProgress = undefined;
+      if (codec === "h264_nvenc" && hlsNvencUseCudaPipeline) {
+        try {
+          await runSingleFfmpegAttempt(buildHlsEncodeArgs(codec, true), `${hlsContext}:cuda`);
+          selectedCodec = codec;
+          log("ffmpeg-codec", `${hlsContext}:cuda`, codec);
+          break;
+        } catch (cudaError) {
+          logWarn("hls-cuda-pipeline-fallback", hlsContext, cudaError?.message || cudaError);
+          await resetOutputDirForRetry();
+        }
+      }
+
+      try {
+        await runSingleFfmpegAttempt(buildHlsEncodeArgs(codec, false), hlsContext);
+        selectedCodec = codec;
+        log("ffmpeg-codec", hlsContext, codec);
+        break;
+      } catch (error) {
+        lastError = error;
+        if (shouldDisableCodecForRuntime(error)) {
+          disableCodec(codec, hlsContext, error?.message || error);
+        }
+        logWarn("ffmpeg-codec-failed", hlsContext, codec, error?.message || error);
+        await resetOutputDirForRetry();
+      }
     }
-  );
+    if (!selectedCodec) {
+      throw lastError || new Error(`ffmpeg ${hlsContext} failed`);
+    }
+  } finally {
+    transcodeSemaphore.release();
+  }
 
   onProgress?.({ stage: "done", progress: 100, message: "HLS 预览已就绪", codec: selectedCodec || "libx264" });
   const elapsedMs = Date.now() - startedAt;
@@ -2201,27 +2259,6 @@ async function generateSingleBitrateHls(inputFile, outputDir, profile = "720p", 
     availableProfiles,
     sourceVideo: videoInfo || null
   };
-}
-
-function parseManifestSegments(manifestText) {
-  const segments = [];
-  for (const rawLine of String(manifestText || "").split(/\r?\n/)) {
-    const line = rawLine.trim();
-    if (!line) {
-      continue;
-    }
-    if (line.startsWith("#EXT-X-MAP:")) {
-      const match = /URI="([^"]+)"/.exec(line);
-      if (match?.[1]) {
-        segments.push(match[1]);
-      }
-      continue;
-    }
-    if (!line.startsWith("#")) {
-      segments.push(line);
-    }
-  }
-  return segments;
 }
 
 async function assertManifestArtifactsReadable(outputDir, manifestText) {
@@ -2382,11 +2419,15 @@ async function ensureHlsIndexEntryById(hlsId) {
     const playlistPath = path.join(outputDir, "index.m3u8");
     try {
       const manifest = await fs.promises.readFile(playlistPath, "utf8");
+      if (!isManifestComplete(manifest)) {
+        continue;
+      }
       await assertManifestArtifactsReadable(outputDir, manifest);
       const meta = await readHlsMeta(path.join(outputDir, "meta.json"));
       const entry = {
         dir: outputDir,
         segments: new Set(parseManifestSegments(manifest)),
+        inProgress: false,
         codec: String(meta?.codec || ""),
         updatedAt: Date.now(),
         sourceRelativePath: String(meta?.sourceRelativePath || ""),
@@ -2404,13 +2445,18 @@ async function ensureHlsIndexEntryById(hlsId) {
   return null;
 }
 
-async function ensureHlsVariant(inputFile, profile = "720p", onProgress) {
+async function ensureHlsVariant(inputFile, profile = "720p", onProgress, options = {}) {
+  const allowProgressive = Boolean(options?.allowProgressive);
+  const cacheOnly = Boolean(options?.cacheOnly);
+  const priority = options?.priority === "background" ? 0 : 10;
+
   const stat = await fs.promises.stat(inputFile);
   const cacheRoot = getHlsCacheRoot();
   await fs.promises.mkdir(cacheRoot, { recursive: true });
   const sourceRelativePath = normalizeRelativePath(path.relative(storageRoot, inputFile));
   const videoInfo = await probeVideoStream(inputFile);
   const availableProfiles = buildAvailableHlsProfiles(videoInfo);
+  const serializedProfiles = serializeHlsProfiles(availableProfiles);
   const resolvedProfile = getPreferredHlsProfileId(videoInfo, profile);
 
   const indexedEntry = await getHlsPersistentIndexEntry(sourceRelativePath, resolvedProfile);
@@ -2431,208 +2477,346 @@ async function ensureHlsVariant(inputFile, profile = "720p", onProgress) {
   const playlistPath = path.join(outputDir, "index.m3u8");
   const metaPath = path.join(outputDir, "meta.json");
 
-  const ensureAndReadManifest = async () => {
+  const ensureAndReadManifest = async ({ inProgress = false, persistIndex = true } = {}) => {
     const manifest = await fs.promises.readFile(playlistPath, "utf8");
     const segments = parseManifestSegments(manifest);
-    const meta = await touchHlsCacheEntry(outputDir);
-    const codec = String(meta?.codec || "");
+    const complete = isManifestComplete(manifest) && !inProgress;
+    const meta = complete ? await touchHlsCacheEntry(outputDir) : await readHlsMeta(metaPath);
+    const codec = String(meta?.codec || state.hlsIndex.get(hlsId)?.codec || "");
+    const existingIndex = state.hlsIndex.get(hlsId);
     state.hlsIndex.set(hlsId, {
       dir: outputDir,
       segments: new Set(segments),
+      inProgress: !complete,
       codec,
       updatedAt: Date.now(),
-      sourceRelativePath: String(meta?.sourceRelativePath || sourceRelativePath || ""),
+      sourceRelativePath: String(meta?.sourceRelativePath || existingIndex?.sourceRelativePath || sourceRelativePath || ""),
       profile: String(meta?.profile || resolvedProfile),
-      availableProfiles: Array.isArray(meta?.availableProfiles) ? meta.availableProfiles : serializeHlsProfiles(availableProfiles),
+      availableProfiles: Array.isArray(meta?.availableProfiles) ? meta.availableProfiles : serializedProfiles,
       sourceWidth: Number(meta?.sourceWidth || videoInfo?.width || 0),
       sourceHeight: Number(meta?.sourceHeight || videoInfo?.height || 0)
     });
-    await setHlsPersistentIndexEntry(sourceRelativePath, resolvedProfile, {
-      hlsId,
-      profile: resolvedProfile,
-      sourceRelativePath,
-      fileSize: Number(stat.size || 0),
-      fileMtimeMs: Number(stat.mtimeMs || 0),
-      codec,
-      updatedAt: new Date().toISOString()
-    });
+    if (complete && persistIndex) {
+      await setHlsPersistentIndexEntry(sourceRelativePath, resolvedProfile, {
+        hlsId,
+        profile: resolvedProfile,
+        sourceRelativePath,
+        fileSize: Number(stat.size || 0),
+        fileMtimeMs: Number(stat.mtimeMs || 0),
+        codec,
+        updatedAt: new Date().toISOString()
+      });
+    }
     return {
       hlsId,
       manifest,
+      inProgress: !complete,
       codec,
       profile: String(meta?.profile || resolvedProfile),
-      availableProfiles: Array.isArray(meta?.availableProfiles) ? meta.availableProfiles : serializeHlsProfiles(availableProfiles),
+      availableProfiles: Array.isArray(meta?.availableProfiles) ? meta.availableProfiles : serializedProfiles,
       sourceWidth: Number(meta?.sourceWidth || videoInfo?.width || 0),
       sourceHeight: Number(meta?.sourceHeight || videoInfo?.height || 0)
     };
   };
 
-  try {
-    await fs.promises.access(playlistPath, fs.constants.R_OK);
-    logInfo("[hls-cache] hit", JSON.stringify({
-      path: summarizePathForLog(inputFile),
-      profile: resolvedProfile,
-      hlsId,
-      size: stat.size,
-      mtimeMs: stat.mtimeMs,
-      playlist: path.relative(storageRoot, playlistPath).replace(/\\/g, "/")
-    }));
+  // Skip disk cache lookup while an active job owns outputDir
+  if (!state.hlsJobs.has(hlsId)) {
     try {
-      const cachedMetaRaw = await fs.promises.readFile(metaPath, "utf8");
-      const cachedMeta = JSON.parse(cachedMetaRaw);
-      logInfo("[hls-result]", JSON.stringify({
+      const manifestOnDisk = await fs.promises.readFile(playlistPath, "utf8");
+      if (!isManifestComplete(manifestOnDisk)) {
+        throw new Error("incomplete-hls-manifest");
+      }
+      await fs.promises.access(metaPath, fs.constants.R_OK);
+      await assertManifestArtifactsReadable(outputDir, manifestOnDisk);
+      logInfo("[hls-cache] hit", JSON.stringify({
         path: summarizePathForLog(inputFile),
-        profile: String(cachedMeta?.profile || resolvedProfile),
-        codec: String(cachedMeta?.codec || ""),
-        mode: "cache-hit",
-        gpuCooldownHit: false,
-        elapsedMs: 0,
-        elapsedSec: 0
+        profile: resolvedProfile,
+        hlsId,
+        size: stat.size,
+        mtimeMs: stat.mtimeMs,
+        playlist: path.relative(storageRoot, playlistPath).replace(/\\/g, "/")
       }));
-    } catch {
+      try {
+        const cachedMetaRaw = await fs.promises.readFile(metaPath, "utf8");
+        const cachedMeta = JSON.parse(cachedMetaRaw);
+        logInfo("[hls-result]", JSON.stringify({
+          path: summarizePathForLog(inputFile),
+          profile: String(cachedMeta?.profile || resolvedProfile),
+          codec: String(cachedMeta?.codec || ""),
+          mode: "cache-hit",
+          gpuCooldownHit: false,
+          elapsedMs: 0,
+          elapsedSec: 0
+        }));
+      } catch {
+      }
+      await emitObservabilitySnapshot("hls-cache-hit", {
+        path: summarizePathForLog(inputFile),
+        hlsId,
+        profile: resolvedProfile
+      });
+      return await ensureAndReadManifest({ inProgress: false, persistIndex: true });
+    } catch (error) {
+      if (indexedEntry) {
+        await deleteHlsPersistentIndexEntry(sourceRelativePath, resolvedProfile);
+      }
+      if (cacheOnly) {
+        return { cacheMiss: true, hlsId, profile: resolvedProfile, availableProfiles: serializedProfiles };
+      }
+      logInfo("[hls-cache] miss", JSON.stringify({
+        path: summarizePathForLog(inputFile),
+        profile: resolvedProfile,
+        hlsId,
+        size: stat.size,
+        mtimeMs: stat.mtimeMs,
+        playlist: path.relative(storageRoot, playlistPath).replace(/\\/g, "/"),
+        reason: error?.code || error?.message || "not-readable"
+      }));
     }
-    await emitObservabilitySnapshot("hls-cache-hit", {
-      path: summarizePathForLog(inputFile),
-      hlsId,
-      profile: resolvedProfile
-    });
-    return await ensureAndReadManifest();
-  } catch (error) {
-    if (indexedEntry) {
-      await deleteHlsPersistentIndexEntry(sourceRelativePath, resolvedProfile);
-    }
-    logInfo("[hls-cache] miss", JSON.stringify({
-      path: summarizePathForLog(inputFile),
-      profile: resolvedProfile,
-      hlsId,
-      size: stat.size,
-      mtimeMs: stat.mtimeMs,
-      playlist: path.relative(storageRoot, playlistPath).replace(/\\/g, "/"),
-      reason: error?.code || error?.message || "not-readable"
-    }));
   }
 
   const runningJob = state.hlsJobs.get(hlsId);
   if (runningJob) {
+    if (cacheOnly && !runningJob.isReady && !runningJob.isComplete) {
+      return { cacheMiss: true, hlsId, profile: resolvedProfile, availableProfiles: serializedProfiles };
+    }
     logInfo("[hls-cache] join-running-job", JSON.stringify({
       path: summarizePathForLog(inputFile),
       profile: resolvedProfile,
-      hlsId
+      hlsId,
+      allowProgressive
     }));
-    // Join the already-running job. Register our progress callback so warmup-started
-    // jobs can still stream progress to the browser when the user clicks preview.
     if (onProgress) runningJob.listeners.add(onProgress);
     try {
-      await runningJob.promise;
+      if (allowProgressive) {
+        await runningJob.readyPromise;
+      } else {
+        await runningJob.promise;
+      }
     } finally {
       if (onProgress) runningJob.listeners.delete(onProgress);
     }
-    return ensureAndReadManifest();
+    return ensureAndReadManifest({ inProgress: !runningJob.isComplete, persistIndex: runningJob.isComplete });
   }
 
-  // New job: collect all waiting callers' progress listeners into a shared Set.
+  if (cacheOnly) {
+    return { cacheMiss: true, hlsId, profile: resolvedProfile, availableProfiles: serializedProfiles };
+  }
+
+  // New job: write directly to outputDir with event + temp_file flags so segments
+  // become streamable after HLS_PROGRESSIVE_MIN_SEGMENTS without waiting for 100% completion.
   const listeners = new Set();
   if (onProgress) listeners.add(onProgress);
   const broadcastProgress = (status) => {
     for (const cb of listeners) cb(status);
   };
 
-  const jobEntry = { listeners, promise: null };
+  let resolveReady;
+  let rejectReady;
+  const readyPromise = new Promise((resolve, reject) => {
+    resolveReady = resolve;
+    rejectReady = reject;
+  });
+
+  const jobEntry = {
+    listeners,
+    readyPromise,
+    isReady: false,
+    isComplete: false,
+    promise: null
+  };
   state.hlsJobs.set(hlsId, jobEntry);
 
+  state.hlsIndex.set(hlsId, {
+    dir: outputDir,
+    segments: new Set(),
+    inProgress: true,
+    codec: "",
+    updatedAt: Date.now(),
+    sourceRelativePath,
+    profile: resolvedProfile,
+    availableProfiles: serializedProfiles,
+    sourceWidth: Number(videoInfo?.width || 0),
+    sourceHeight: Number(videoInfo?.height || 0)
+  });
+
+  const markReady = () => {
+    if (!jobEntry.isReady) {
+      jobEntry.isReady = true;
+      resolveReady();
+    }
+  };
+
+  const pollManifestSegments = async () => {
+    try {
+      const manifestText = await fs.promises.readFile(playlistPath, "utf8");
+      const segments = parseManifestSegments(manifestText);
+      const idxEntry = state.hlsIndex.get(hlsId);
+      if (idxEntry) {
+        idxEntry.segments = new Set(segments);
+        idxEntry.updatedAt = Date.now();
+      }
+      if (!jobEntry.isReady && isProgressiveManifestReady(manifestText, hlsProgressiveMinSegments)) {
+        const firstSegment = segments[0];
+        if (firstSegment) {
+          const firstStat = await fs.promises.stat(path.join(outputDir, firstSegment)).catch(() => null);
+          if (firstStat && firstStat.size > 0) {
+            markReady();
+          }
+        }
+      }
+    } catch {
+    }
+  };
+
+  let pollTimer = null;
+
   jobEntry.promise = (async () => {
-    const tempDir = `${outputDir}.tmp-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`;
     const buildStartedAt = Date.now();
     await emitObservabilitySnapshot("hls-build-start", {
       path: summarizePathForLog(inputFile),
       hlsId,
       profile: resolvedProfile
     });
-    await fs.promises.rm(tempDir, { recursive: true, force: true });
-    const hlsResult = await generateSingleBitrateHls(inputFile, tempDir, resolvedProfile, broadcastProgress);
-    await writeHlsMeta(path.join(tempDir, "meta.json"), {
-      codec: hlsResult.codec || "",
-      sourceRelativePath,
-      profile: hlsResult.profile || resolvedProfile,
-      availableProfiles: serializeHlsProfiles(hlsResult.availableProfiles || availableProfiles),
-      sourceWidth: Number(hlsResult.sourceVideo?.width || videoInfo?.width || 0),
-      sourceHeight: Number(hlsResult.sourceVideo?.height || videoInfo?.height || 0)
-    });
     await fs.promises.rm(outputDir, { recursive: true, force: true });
-    await fs.promises.rename(tempDir, outputDir);
-    await touchHlsCacheEntry(outputDir, {
-      codec: hlsResult.codec || "",
-      sourceRelativePath,
-      profile: hlsResult.profile || resolvedProfile,
-      availableProfiles: serializeHlsProfiles(hlsResult.availableProfiles || availableProfiles),
-      sourceWidth: Number(hlsResult.sourceVideo?.width || videoInfo?.width || 0),
-      sourceHeight: Number(hlsResult.sourceVideo?.height || videoInfo?.height || 0)
-    });
-    await setHlsPersistentIndexEntry(sourceRelativePath, hlsResult.profile || resolvedProfile, {
-      hlsId,
-      profile: hlsResult.profile || resolvedProfile,
-      sourceRelativePath,
-      fileSize: Number(stat.size || 0),
-      fileMtimeMs: Number(stat.mtimeMs || 0),
-      codec: hlsResult.codec || "",
-      updatedAt: new Date().toISOString()
-    });
-    logInfo("[hls-build-summary]", JSON.stringify({
-      path: summarizePathForLog(inputFile),
-      hlsId,
-      profile: hlsResult.profile || resolvedProfile,
-      codec: hlsResult.codec || "",
-      mode: hlsResult.mode || "transcode",
-      gpuCooldownHit: Array.isArray(hlsResult.gpuCooldown) && hlsResult.gpuCooldown.length > 0,
-      gpuCooldown: hlsResult.gpuCooldown || [],
-      gpuCooldownAfterRun: hlsResult.gpuCooldownAfterRun || [],
-      elapsedMs: Number(hlsResult.elapsedMs || (Date.now() - buildStartedAt)),
-      elapsedSec: Number((Number(hlsResult.elapsedMs || (Date.now() - buildStartedAt)) / 1000).toFixed(1))
-    }));
-    await emitObservabilitySnapshot("hls-build-done", {
-      path: summarizePathForLog(inputFile),
-      hlsId,
-      profile: hlsResult.profile || resolvedProfile,
-      codec: hlsResult.codec || ""
-    });
+    await fs.promises.mkdir(outputDir, { recursive: true });
+
+    pollTimer = setInterval(() => {
+      void pollManifestSegments();
+    }, 250);
+
+    try {
+      const hlsResult = await generateSingleBitrateHls(inputFile, outputDir, resolvedProfile, broadcastProgress, { priority });
+      const finalManifest = await fs.promises.readFile(playlistPath, "utf8");
+      const finalSegments = parseManifestSegments(finalManifest);
+
+      await writeHlsMeta(metaPath, {
+        codec: hlsResult.codec || "",
+        sourceRelativePath,
+        profile: hlsResult.profile || resolvedProfile,
+        availableProfiles: serializeHlsProfiles(hlsResult.availableProfiles || availableProfiles),
+        sourceWidth: Number(hlsResult.sourceVideo?.width || videoInfo?.width || 0),
+        sourceHeight: Number(hlsResult.sourceVideo?.height || videoInfo?.height || 0)
+      });
+      await touchHlsCacheEntry(outputDir, {
+        codec: hlsResult.codec || "",
+        sourceRelativePath,
+        profile: hlsResult.profile || resolvedProfile,
+        availableProfiles: serializeHlsProfiles(hlsResult.availableProfiles || availableProfiles),
+        sourceWidth: Number(hlsResult.sourceVideo?.width || videoInfo?.width || 0),
+        sourceHeight: Number(hlsResult.sourceVideo?.height || videoInfo?.height || 0)
+      });
+      state.hlsIndex.set(hlsId, {
+        dir: outputDir,
+        segments: new Set(finalSegments),
+        inProgress: false,
+        codec: hlsResult.codec || "",
+        updatedAt: Date.now(),
+        sourceRelativePath,
+        profile: hlsResult.profile || resolvedProfile,
+        availableProfiles: serializeHlsProfiles(hlsResult.availableProfiles || availableProfiles),
+        sourceWidth: Number(hlsResult.sourceVideo?.width || videoInfo?.width || 0),
+        sourceHeight: Number(hlsResult.sourceVideo?.height || videoInfo?.height || 0)
+      });
+      await setHlsPersistentIndexEntry(sourceRelativePath, hlsResult.profile || resolvedProfile, {
+        hlsId,
+        profile: hlsResult.profile || resolvedProfile,
+        sourceRelativePath,
+        fileSize: Number(stat.size || 0),
+        fileMtimeMs: Number(stat.mtimeMs || 0),
+        codec: hlsResult.codec || "",
+        updatedAt: new Date().toISOString()
+      });
+      jobEntry.isComplete = true;
+      markReady();
+      logInfo("[hls-build-summary]", JSON.stringify({
+        path: summarizePathForLog(inputFile),
+        hlsId,
+        profile: hlsResult.profile || resolvedProfile,
+        codec: hlsResult.codec || "",
+        mode: hlsResult.mode || "transcode",
+        gpuCooldownHit: Array.isArray(hlsResult.gpuCooldown) && hlsResult.gpuCooldown.length > 0,
+        gpuCooldown: hlsResult.gpuCooldown || [],
+        gpuCooldownAfterRun: hlsResult.gpuCooldownAfterRun || [],
+        elapsedMs: Number(hlsResult.elapsedMs || (Date.now() - buildStartedAt)),
+        elapsedSec: Number((Number(hlsResult.elapsedMs || (Date.now() - buildStartedAt)) / 1000).toFixed(1))
+      }));
+      await emitObservabilitySnapshot("hls-build-done", {
+        path: summarizePathForLog(inputFile),
+        hlsId,
+        profile: hlsResult.profile || resolvedProfile,
+        codec: hlsResult.codec || ""
+      });
+    } catch (error) {
+      if (!jobEntry.isReady) {
+        rejectReady(error);
+      }
+      state.hlsIndex.delete(hlsId);
+      await fs.promises.rm(outputDir, { recursive: true, force: true }).catch(() => {});
+      throw error;
+    } finally {
+      if (pollTimer) {
+        clearInterval(pollTimer);
+        pollTimer = null;
+      }
+      state.hlsJobs.delete(hlsId);
+    }
   })();
+
+  // Prevent unhandled rejection when progressive mode returns early and background job fails
+  jobEntry.promise.catch(() => {});
+
+  if (allowProgressive) {
+    try {
+      await jobEntry.readyPromise;
+    } finally {
+      if (onProgress) jobEntry.listeners.delete(onProgress);
+    }
+    return ensureAndReadManifest({ inProgress: !jobEntry.isComplete, persistIndex: jobEntry.isComplete });
+  }
 
   try {
     await jobEntry.promise;
   } finally {
-    state.hlsJobs.delete(hlsId);
+    if (onProgress) jobEntry.listeners.delete(onProgress);
   }
-
-  return ensureAndReadManifest();
+  return ensureAndReadManifest({ inProgress: false, persistIndex: true });
 }
 
+const hlsWarmupQueue = createSerialWarmupQueue({
+  async processItem({ absolutePath }) {
+    await fs.promises.access(absolutePath, fs.constants.R_OK);
+    const videoInfo = await probeVideoStream(absolutePath);
+    if (!videoInfo) {
+      return;
+    }
+    // Only warm up the default max profile (matches player/share default "max"):
+    // H.264 uses lossless stream-copy (~0 CPU), non-H.264 uses bounded GPU transcode.
+    const targetProfile = getPreferredHlsProfileId(videoInfo, "max");
+    const { hlsId } = await ensureHlsVariant(absolutePath, targetProfile, undefined, {
+      allowProgressive: false,
+      priority: "background"
+    });
+    log("hls-warmup-done", targetProfile, path.basename(absolutePath), hlsId);
+  },
+  onError(error, payload) {
+    logWarn("hls-warmup-failed", path.basename(String(payload?.absolutePath || "")), error?.message || error);
+  }
+});
+
 function scheduleHlsWarmup(absolutePath) {
-  if (!enableTranscode) {
+  if (!enableTranscode || !absolutePath) {
     return;
   }
-  const sourceMime = mime.lookup(absolutePath) || "application/octet-stream";
+  const resolvedPath = path.resolve(String(absolutePath));
+  const sourceMime = mime.lookup(resolvedPath) || "application/octet-stream";
   if (!String(sourceMime).startsWith("video/")) {
     return;
   }
-  // 后台依次生成该视频所有可用的 HLS 分辨率档位
-  (async () => {
-    let videoInfo;
-    try {
-      videoInfo = await probeVideoStream(absolutePath);
-    } catch (e) {
-      logWarn("hls-warmup-probe-failed", e?.message || e);
-      return;
-    }
-    const profiles = buildAvailableHlsProfiles(videoInfo);
-    for (const profile of profiles) {
-      try {
-        const { hlsId } = await ensureHlsVariant(absolutePath, profile.id);
-        log("hls-warmup-done", profile.id, hlsId);
-      } catch (error) {
-        logWarn("hls-warmup-failed", profile.id, error?.message || error);
-      }
-    }
-  })();
+  const queued = hlsWarmupQueue.enqueue(resolvedPath, { absolutePath: resolvedPath });
+  if (queued) {
+    logInfo("[hls-warmup] queued", path.basename(resolvedPath), `pending=${hlsWarmupQueue.size()}`);
+  }
 }
 
 async function generateAudioSegmentedHls(inputFile, outputDir, onProgress) {
@@ -3278,6 +3462,28 @@ async function heartbeat() {
 
 async function syncFiles() {
   const { files, directories } = await scanFiles(storageRoot);
+  const nextKnownVideos = new Map();
+  const newlyAddedVideoPaths = [];
+  for (const file of files || []) {
+    const relativePath = String(file.path || "").replace(/\\/g, "/");
+    const mimeType = String(file.mimeType || "");
+    if (!relativePath || !mimeType.startsWith("video/")) {
+      continue;
+    }
+    const signature = `${Number(file.size || 0)}:${Number(file.mtimeMs || 0)}`;
+    nextKnownVideos.set(relativePath, signature);
+    if (state.knownVideoFilesInitialized && state.knownVideoFiles.get(relativePath) !== signature) {
+      newlyAddedVideoPaths.push(path.join(storageRoot, relativePath.split("/").join(path.sep)));
+    }
+  }
+  state.knownVideoFiles = nextKnownVideos;
+  if (!state.knownVideoFilesInitialized) {
+    state.knownVideoFilesInitialized = true;
+  } else {
+    for (const absoluteVideoPath of newlyAddedVideoPaths) {
+      scheduleHlsWarmup(absoluteVideoPath);
+    }
+  }
   log("filesync-send", `files=${files.length}`, `dirs=${directories.length}`);
   await api("/api/client/filesync", {
     method: "POST",
@@ -3342,6 +3548,49 @@ function buildPc(remotePeerId) {
   let cleanupTimer = null;
   let delayedCandidates = [];
   let delayedCandidateTimer = null;
+  let lastLoggedRouteKey = "";
+
+  function isPeerConnected() {
+    return pc.connectionState === "connected"
+      || pc.iceConnectionState === "connected"
+      || pc.iceConnectionState === "completed";
+  }
+
+  async function logSelectedPair() {
+    try {
+      const stats = await pc.getStats();
+      let selectedPair = null;
+      stats.forEach((report) => {
+        if (report.type === "transport" && report.selectedCandidatePairId && stats.get(report.selectedCandidatePairId)) {
+          selectedPair = stats.get(report.selectedCandidatePairId);
+        }
+      });
+      if (!selectedPair) {
+        stats.forEach((report) => {
+          if (report.type === "candidate-pair" && report.nominated && report.state === "succeeded") {
+            selectedPair = report;
+          }
+        });
+      }
+      if (!selectedPair) {
+        return;
+      }
+      const localCand = stats.get(selectedPair.localCandidateId);
+      const remoteCand = stats.get(selectedPair.remoteCandidateId);
+      const localType = localCand?.candidateType || "unknown";
+      const remoteType = remoteCand?.candidateType || "unknown";
+      const localAddr = `${localCand?.address || localCand?.ip || "?"}:${localCand?.port || "?"}`;
+      const remoteAddr = `${remoteCand?.address || remoteCand?.ip || "?"}:${remoteCand?.port || "?"}`;
+      const routeKind = localType === "relay" || remoteType === "relay" ? "relay" : "direct";
+      const routeLabel = `${routeKind}(${localType}-${remoteType})`;
+      const routeKey = `${routeLabel}|${localAddr}|${remoteAddr}`;
+      if (routeKey !== lastLoggedRouteKey) {
+        lastLoggedRouteKey = routeKey;
+        console.log("[storage-client] [rtc-route]", remotePeerId, routeLabel, localAddr, "->", remoteAddr);
+      }
+    } catch {
+    }
+  }
 
   function schedulePeerCleanup() {
     if (cleanupTimer) {
@@ -3378,28 +3627,27 @@ function buildPc(remotePeerId) {
     }
     const nextReleaseAt = delayedCandidates.reduce((min, entry) => Math.min(min, entry.releaseAt), delayedCandidates[0].releaseAt);
     delayedCandidateTimer = setTimeout(() => {
-      flushDelayedCandidates();
+      flushDelayedCandidates({ gatheringComplete: false });
     }, Math.max(0, nextReleaseAt - Date.now()));
   }
 
-  function flushDelayedCandidates(force = false) {
+  function flushDelayedCandidates({ gatheringComplete = false } = {}) {
     if (delayedCandidateTimer) {
       clearTimeout(delayedCandidateTimer);
       delayedCandidateTimer = null;
     }
-    const now = Date.now();
-    const pending = force
-      ? delayedCandidates
-      : delayedCandidates.filter((entry) => entry.releaseAt <= now);
-    delayedCandidates = force
-      ? []
-      : delayedCandidates.filter((entry) => entry.releaseAt > now);
+    const { toSend, remaining } = partitionDelayedCandidates(delayedCandidates, {
+      now: Date.now(),
+      gatheringComplete,
+      isConnected: isPeerConnected()
+    });
+    delayedCandidates = remaining;
     if (state.peers.get(remotePeerId) !== pc) {
       // Replaced by a newer offer; these candidates belong to a dead session.
       delayedCandidates = [];
       return;
     }
-    for (const entry of pending) {
+    for (const entry of toSend) {
       if (!state.ws || state.ws.readyState !== WebSocket.OPEN) {
         continue;
       }
@@ -3423,13 +3671,16 @@ function buildPc(remotePeerId) {
   function sendIceCandidate(candidate) {
     const candidateType = extractCandidateType(candidate);
     const candidateAddress = extractCandidateAddress(candidate);
-    if (candidateType === "host" && (isLoopbackCandidateAddress(candidateAddress) || isLinkLocalCandidateAddress(candidateAddress) || ignoredHostCandidateAddresses.has(candidateAddress))) {
+    if (shouldSkipIceCandidate(candidate, ignoredHostCandidateAddresses)) {
       logInfo("[rtc] ice-candidate-skip", remotePeerId, candidateType, candidateAddress || "?");
       return;
     }
     const candidateDelayMs = getCandidateSignalDelayMs(candidateType);
     if (candidateDelayMs > 0) {
-      delayedCandidates.push({ candidate, releaseAt: Date.now() + candidateDelayMs });
+      if (candidateType === "relay" && isPeerConnected()) {
+        return;
+      }
+      delayedCandidates.push({ candidate, candidateType, releaseAt: Date.now() + candidateDelayMs });
       scheduleDelayedCandidateFlush();
       logInfo("[rtc] ice-candidate-delay", remotePeerId, candidateType, candidateAddress || "?", `${candidateDelayMs}ms`);
       return;
@@ -3456,6 +3707,8 @@ function buildPc(remotePeerId) {
     logInfo("[rtc] ice-state", remotePeerId, pc.iceConnectionState);
     if (pc.iceConnectionState === "connected" || pc.iceConnectionState === "completed") {
       cancelPeerCleanup();
+      flushDelayedCandidates({ gatheringComplete: false });
+      logSelectedPair().catch(() => {});
       return;
     }
     if (pc.iceConnectionState === "failed" || pc.iceConnectionState === "closed" || pc.iceConnectionState === "disconnected") {
@@ -3467,6 +3720,8 @@ function buildPc(remotePeerId) {
     logInfo("[rtc] conn-state", remotePeerId, pc.connectionState);
     if (pc.connectionState === "connected") {
       cancelPeerCleanup();
+      flushDelayedCandidates({ gatheringComplete: false });
+      logSelectedPair().catch(() => {});
       return;
     }
     if (pc.connectionState === "failed" || pc.connectionState === "closed" || pc.connectionState === "disconnected") {
@@ -3477,7 +3732,7 @@ function buildPc(remotePeerId) {
   pc.onicecandidate = (event) => {
     if (!event.candidate) {
       logInfo("[rtc] ice-gathering-complete", remotePeerId);
-      flushDelayedCandidates(true);
+      flushDelayedCandidates({ gatheringComplete: true });
       return;
     }
     const c = event.candidate;
@@ -3754,7 +4009,30 @@ function wireDataChannel(channel, remotePeerId = "unknown-peer") {
                 }),
                 "hls-manifest-status"
               );
+            }, {
+              allowProgressive: true,
+              cacheOnly: Boolean(message.cacheOnly),
+              priority: "interactive"
             }));
+
+        if (hlsResult?.cacheMiss) {
+          safeSend(
+            JSON.stringify({
+              type: "hls-manifest",
+              requestId: message.requestId,
+              hlsId: hlsResult.hlsId || "",
+              cacheMiss: true,
+              inProgress: false,
+              profile: hlsResult.profile || message.profile || "720p",
+              mimeType: "application/vnd.apple.mpegurl",
+              manifest: "",
+              availableProfiles: hlsResult.availableProfiles || []
+            }),
+            "hls-manifest-cache-miss"
+          );
+          return;
+        }
+
         const { hlsId, manifest } = hlsResult;
         const hlsEntry = state.hlsIndex.get(hlsId);
         if (hlsEntry) {
@@ -3763,10 +4041,12 @@ function wireDataChannel(channel, remotePeerId = "unknown-peer") {
             updatedAt: Date.now(),
             sourceRelativePath: normalizeRelativePath(message.path)
           });
-          await touchHlsCacheEntry(hlsEntry.dir, {
-            codec: hlsEntry.codec || "",
-            sourceRelativePath: normalizeRelativePath(message.path)
-          });
+          if (!hlsEntry.inProgress && !hlsResult.inProgress) {
+            await touchHlsCacheEntry(hlsEntry.dir, {
+              codec: hlsEntry.codec || "",
+              sourceRelativePath: normalizeRelativePath(message.path)
+            });
+          }
         }
 
         safeSend(
@@ -3774,6 +4054,7 @@ function wireDataChannel(channel, remotePeerId = "unknown-peer") {
             type: "hls-manifest",
             requestId: message.requestId,
             hlsId,
+            inProgress: Boolean(hlsResult.inProgress),
             profile: hlsResult.profile || message.profile || "720p",
             mimeType: "application/vnd.apple.mpegurl",
             manifest,
@@ -3807,6 +4088,41 @@ function wireDataChannel(channel, remotePeerId = "unknown-peer") {
       return;
     }
 
+    if (message.type === "get-hls-manifest-refresh") {
+      try {
+        if (!message.hlsId) {
+          throw new Error("hlsId is required");
+        }
+        const hlsEntry = await ensureHlsIndexEntryById(message.hlsId);
+        if (!hlsEntry) {
+          throw new Error("hls preview cache miss");
+        }
+        ensureReadPermission(remotePeerId, message, "preview", hlsEntry.sourceRelativePath || "");
+        const playlistPath = path.join(hlsEntry.dir, "index.m3u8");
+        const manifest = await fs.promises.readFile(playlistPath, "utf8");
+        hlsEntry.segments = new Set(parseManifestSegments(manifest));
+        hlsEntry.updatedAt = Date.now();
+        const complete = isManifestComplete(manifest) || !state.hlsJobs.has(message.hlsId);
+        if (complete) {
+          hlsEntry.inProgress = false;
+        }
+        safeSend(
+          JSON.stringify({
+            type: "hls-manifest",
+            requestId: message.requestId,
+            hlsId: message.hlsId,
+            mimeType: "application/vnd.apple.mpegurl",
+            manifest,
+            inProgress: Boolean(hlsEntry.inProgress && !isManifestComplete(manifest))
+          }),
+          "hls-manifest-refresh"
+        );
+      } catch (error) {
+        safeSend(JSON.stringify({ type: "error", requestId: message.requestId, message: error.message }), "hls-manifest-refresh-error");
+      }
+      return;
+    }
+
     if (message.type === "get-hls-segment") {
       logInfo("[dc] recv get-hls-segment", channel.label, message.requestId, `${message.hlsId}/${message.segment}`);
       const observeStartedAt = Date.now();
@@ -3828,17 +4144,27 @@ function wireDataChannel(channel, remotePeerId = "unknown-peer") {
         }
         ensureReadPermission(remotePeerId, message, "preview", hlsEntry.sourceRelativePath || "");
         hlsEntry.updatedAt = Date.now();
-        await touchHlsCacheEntry(hlsEntry.dir, {
-          codec: hlsEntry.codec || "",
-          sourceRelativePath: hlsEntry.sourceRelativePath || ""
-        });
+        if (!hlsEntry.inProgress) {
+          await touchHlsCacheEntry(hlsEntry.dir, {
+            codec: hlsEntry.codec || "",
+            sourceRelativePath: hlsEntry.sourceRelativePath || ""
+          });
+        }
 
         const segmentName = String(message.segment || "").trim();
         if (!segmentName || segmentName.includes("/") || segmentName.includes("\\") || segmentName.includes("..")) {
           throw new Error("invalid segment name");
         }
         if (!hlsEntry.segments.has(segmentName)) {
-          throw new Error("segment not found");
+          if (hlsEntry.inProgress || state.hlsJobs.has(message.hlsId)) {
+            const latestManifest = await fs.promises.readFile(path.join(hlsEntry.dir, "index.m3u8"), "utf8").catch(() => "");
+            if (latestManifest) {
+              hlsEntry.segments = new Set(parseManifestSegments(latestManifest));
+            }
+          }
+          if (!hlsEntry.segments.has(segmentName)) {
+            throw new Error("segment not found");
+          }
         }
 
         const segmentPath = path.join(hlsEntry.dir, segmentName);

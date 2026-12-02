@@ -7,6 +7,7 @@ import { apiRequest } from "../api";
 import AvatarFace from "./AvatarFace";
 import VideoPlayerControls, { VideoDanmakuComposer } from "./VideoPlayerControls";
 import VideoViewportSurface from "./VideoViewportSurface";
+import { buildP2pHlsManifestUrl, createP2PHlsLoaderClass } from "../media/p2pHlsLoader";
 
 function isTextPreviewMime(mimeType = "") {
   const normalized = String(mimeType || "").toLowerCase();
@@ -47,44 +48,6 @@ function isMarkdownPreview({ mimeType = "", previewName = "", previewPath = "" }
   }
   const target = `${previewName} ${previewPath}`.toLowerCase();
   return /(^|[\s/\\])[^\s/\\]+\.(md|markdown|mdown|mkd|mdx)$/i.test(target);
-}
-
-function buildP2pHlsSegmentUrl(clientId, hlsId, segmentName) {
-  return `https://p2p-hls.local/segment/${encodeURIComponent(clientId)}/${encodeURIComponent(hlsId)}/${encodeURIComponent(segmentName)}`;
-}
-
-function parseP2pHlsSegmentUrl(url) {
-  try {
-    const parsed = new URL(url);
-    if (parsed.hostname !== "p2p-hls.local") {
-      return null;
-    }
-    const parts = parsed.pathname.split("/").filter(Boolean);
-    if (parts[0] !== "segment" || parts.length < 4) {
-      return null;
-    }
-    return {
-      clientId: decodeURIComponent(parts[1]),
-      hlsId: decodeURIComponent(parts[2]),
-      segmentName: decodeURIComponent(parts.slice(3).join("/"))
-    };
-  } catch {
-    return null;
-  }
-}
-
-function createHlsLoaderStats() {
-  return {
-    aborted: false,
-    loaded: 0,
-    retry: 0,
-    total: 0,
-    chunkCount: 0,
-    bwEstimate: 0,
-    loading: { start: 0, first: 0, end: 0 },
-    parsing: { start: 0, end: 0 },
-    buffering: { start: 0, first: 0, end: 0 }
-  };
 }
 
 function getInitials(name = "") {
@@ -373,6 +336,62 @@ export default function PreviewModal({
   const [tagError, setTagError] = useState("");
   const [tagGenLoading, setTagGenLoading] = useState(false);
   const [tagsPopupOpen, setTagsPopupOpen] = useState(false);
+  const [progressiveTranscoding, setProgressiveTranscoding] = useState(Boolean(previewHlsSource?.inProgress));
+  const [hlsFirstFrameReady, setHlsFirstFrameReady] = useState(false);
+  const [liveRouteDiag, setLiveRouteDiag] = useState(null);
+  const [hlsBuffering, setHlsBuffering] = useState({
+    active: false,
+    segmentName: "",
+    loaded: 0,
+    total: 0,
+    startedAt: 0,
+    elapsedMs: 0,
+    speedBps: 0
+  });
+  useEffect(() => {
+    if (!p2p?.getDiagnosticsSnapshot || !previewClientId) {
+      setLiveRouteDiag(null);
+      return undefined;
+    }
+    const refresh = () => {
+      try {
+        const snapshot = p2p.getDiagnosticsSnapshot();
+        const clientDiag = snapshot?.clients?.[previewClientId];
+        const peerDiag = clientDiag?.peers?.preview || clientDiag || null;
+        setLiveRouteDiag(peerDiag ? { ...peerDiag } : null);
+      } catch {
+      }
+    };
+    refresh();
+    const timer = window.setInterval(refresh, 1500);
+    return () => window.clearInterval(timer);
+  }, [p2p, previewClientId]);
+  useEffect(() => {
+    setProgressiveTranscoding(Boolean(previewHlsSource?.inProgress));
+    setHlsFirstFrameReady(false);
+    setHlsBuffering({
+      active: Boolean(previewHlsSource),
+      segmentName: "",
+      loaded: 0,
+      total: 0,
+      startedAt: previewHlsSource ? Date.now() : 0,
+      elapsedMs: 0,
+      speedBps: 0
+    });
+  }, [previewHlsSource?.hlsId, previewHlsSource?.inProgress]);
+
+  useEffect(() => {
+    if (previewing || !previewHlsSource || hlsFirstFrameReady) {
+      return undefined;
+    }
+    const timer = window.setInterval(() => {
+      setHlsBuffering((prev) => ({
+        ...prev,
+        elapsedMs: prev.startedAt ? Math.max(0, Date.now() - prev.startedAt) : prev.elapsedMs
+      }));
+    }, 500);
+    return () => window.clearInterval(timer);
+  }, [previewing, previewHlsSource, hlsFirstFrameReady]);
   // Sync localTags when the tags prop changes (parent refreshed)
   useEffect(() => { setLocalTags(tags); }, [JSON.stringify(tags)]); // eslint-disable-line react-hooks/exhaustive-deps
   const formatCommentTime = typeof formatRelativeTime === "function" ? formatRelativeTime : fallbackRelativeTime;
@@ -818,17 +837,7 @@ export default function PreviewModal({
         }
 
         const sourceSnapshot = previewHlsSource;
-        const rewrittenManifest = String(sourceSnapshot.manifest || "")
-          .split(/\r?\n/)
-          .map((line) => {
-            const trimmed = line.trim();
-            if (!trimmed || trimmed.startsWith("#")) {
-              return line;
-            }
-            return buildP2pHlsSegmentUrl(sourceSnapshot.clientId, sourceSnapshot.hlsId, trimmed);
-          })
-          .join("\n");
-        const manifestDataUrl = `data:application/vnd.apple.mpegurl;charset=utf-8,${encodeURIComponent(rewrittenManifest)}`;
+        const manifestUrl = buildP2pHlsManifestUrl(sourceSnapshot.clientId, sourceSnapshot.hlsId);
         const manifestSegments = String(sourceSnapshot.manifest || "")
           .split(/\r?\n/)
           .map((line) => line.trim())
@@ -851,140 +860,129 @@ export default function PreviewModal({
           lastHlsEvent: "init"
         }));
 
-        class P2PHlsLoader {
-          constructor() {
-            this.aborted = false;
-            this.context = null;
-            this.stats = createHlsLoaderStats();
-          }
-
-          load(context, _config, callbacks) {
-            this.context = context;
-            this.stats = createHlsLoaderStats();
-            const stats = this.stats;
-            stats.loading.start = performance.now();
-
-            (async () => {
-              try {
-                if (this.aborted || disposed) {
-                  return;
-                }
-
-                setPreviewDebug((prev) => ({
-                  ...prev,
-                  lastHlsEvent: `loader:${context.type || "unknown"}`,
-                  hlsState: "loading"
-                }));
-
-                const parsed = parseP2pHlsSegmentUrl(context.url);
-                if (!parsed && typeof context.url === "string" && (/^https?:\/\//i.test(context.url) || /^data:/i.test(context.url))) {
-                  const response = await fetch(context.url);
-                  if (!response.ok) {
-                    throw new Error(`http fallback load failed: ${response.status}`);
-                  }
-                  const isText = context.type === "manifest" || context.type === "level" || context.type === "audioTrack";
-                  const data = isText ? await response.text() : await response.arrayBuffer();
-                  const now = performance.now();
-                  stats.loading.first = now;
-                  stats.loading.end = now;
-                  stats.loaded = isText ? data.length : data.byteLength;
-                  stats.total = stats.loaded;
-                  stats.chunkCount = Math.max(1, stats.chunkCount);
-                  setPreviewDebug((prev) => ({
-                    ...prev,
-                    lastError: "",
-                    hlsState: /^data:/i.test(context.url) ? "manifest-data-loaded" : "loaded-fallback",
-                    lastHlsEvent: /^data:/i.test(context.url) ? "MANIFEST_DATA_URL" : prev.lastHlsEvent
-                  }));
-                  callbacks.onSuccess({ url: context.url, data }, stats, context, null);
-                  return;
-                }
-
-                if (!parsed) {
-                  throw new Error(`invalid hls url (${context.type || "unknown"}): ${context.url}`);
-                }
-
-                setPreviewDebug((prev) => ({
-                  ...prev,
-                  segmentRequests: prev.segmentRequests + 1,
-                  lastSegment: parsed.segmentName,
-                  hlsState: "segment-loading"
-                }));
-
-                const response = await p2p.getHlsSegment(parsed.clientId, parsed.hlsId, parsed.segmentName, {
-                  accessToken: previewHlsSource?.accessToken || ""
-                });
-                const data = await response.blob.arrayBuffer();
-                const now = performance.now();
-                stats.loading.first = stats.loading.first || now;
-                stats.loading.end = now;
-                stats.loaded = data.byteLength;
-                stats.total = data.byteLength;
-                stats.chunkCount = Math.max(1, stats.chunkCount + 1);
-                setPreviewDebug((prev) => ({
-                  ...prev,
-                  segmentCompleted: prev.segmentCompleted + 1,
-                  segmentBytes: prev.segmentBytes + data.byteLength,
-                  lastSegment: parsed.segmentName,
-                  lastError: "",
-                  hlsState: "segment-loaded"
-                }));
-                callbacks.onSuccess({ url: context.url, data }, stats, context, null);
-              } catch (error) {
-                const isCancelled = this.aborted
-                  || disposed
-                  || error?.cancelled
-                  || error?.intentionalClose
-                  || /cancelled|operation cancelled|aborted/i.test(String(error?.message || ""));
-                if (isCancelled) {
-                  stats.aborted = true;
-                  stats.loading.end = performance.now();
-                  setPreviewDebug((prev) => ({
-                    ...prev,
-                    lastHlsEvent: `loader-cancelled:${context?.type || "unknown"}`,
-                    hlsState: "cancelled"
-                  }));
-                  return;
-                }
-                const errorText = error?.message || "hls load failed";
-                stats.loading.end = performance.now();
-                setPreviewDebug((prev) => ({
-                  ...prev,
-                  segmentErrors: prev.segmentErrors + 1,
-                  lastError: errorText,
-                  hlsState: "error"
-                }));
-                callbacks.onError({ code: 0, text: errorText }, context, null, stats);
-              }
-            })();
-          }
-
-          abort() {
-            this.aborted = true;
-            if (this.stats) {
-              this.stats.aborted = true;
-              this.stats.loading.end = performance.now();
+        const P2PHlsLoader = createP2PHlsLoaderClass(p2p, {
+          initialManifest: sourceSnapshot.manifest || "",
+          accessToken: sourceSnapshot.accessToken || "",
+          isDisposed: () => disposed,
+          onEvent: (context) => {
+            setPreviewDebug((prev) => ({
+              ...prev,
+              lastHlsEvent: `loader:${context.type || "unknown"}`,
+              hlsState: "loading"
+            }));
+          },
+          onManifestUpdated: ({ manifest, inProgress }) => {
+            if (disposed) {
+              return;
             }
+            setProgressiveTranscoding(Boolean(inProgress));
+            const nextCount = String(manifest || "")
+              .split(/\r?\n/)
+              .map((line) => line.trim())
+              .filter((line) => line && !line.startsWith("#"))
+              .length;
+            setPreviewDebug((prev) => ({
+              ...prev,
+              manifestSegments: nextCount,
+              lastError: "",
+              hlsState: inProgress ? "manifest-progressive" : "manifest-data-loaded",
+              lastHlsEvent: inProgress ? "MANIFEST_PROGRESSIVE_REFRESH" : "MANIFEST_COMPLETE"
+            }));
+          },
+          onSegmentRequest: (parsed) => {
+            setPreviewDebug((prev) => ({
+              ...prev,
+              segmentRequests: prev.segmentRequests + 1,
+              lastSegment: parsed.segmentName,
+              hlsState: "segment-loading"
+            }));
+            if (!hlsReadyRef.current) {
+              setHlsBuffering((prev) => ({
+                ...prev,
+                active: true,
+                segmentName: parsed.segmentName,
+                loaded: 0,
+                total: 0,
+                startedAt: prev.startedAt || Date.now()
+              }));
+            }
+          },
+          onSegmentProgress: (parsed, info) => {
+            if (disposed || hlsReadyRef.current) {
+              return;
+            }
+            const loaded = Number(info?.loaded || 0);
+            const total = Number(info?.total || 0);
+            setHlsBuffering((prev) => {
+              const startedAt = prev.startedAt || Date.now();
+              const elapsedMs = Math.max(1, Date.now() - startedAt);
+              const speedBps = loaded > 0 ? Math.round((loaded * 1000) / elapsedMs) : 0;
+              return {
+                active: true,
+                segmentName: parsed?.segmentName || prev.segmentName,
+                loaded,
+                total,
+                startedAt,
+                elapsedMs,
+                speedBps
+              };
+            });
+          },
+          onSegmentSuccess: (parsed, byteLength) => {
+            setPreviewDebug((prev) => ({
+              ...prev,
+              segmentCompleted: prev.segmentCompleted + 1,
+              segmentBytes: prev.segmentBytes + byteLength,
+              lastSegment: parsed.segmentName,
+              lastError: "",
+              hlsState: "segment-loaded"
+            }));
+          },
+          onError: (errorText) => {
+            setPreviewDebug((prev) => ({
+              ...prev,
+              segmentErrors: prev.segmentErrors + 1,
+              lastError: errorText,
+              hlsState: "error"
+            }));
           }
-
-          destroy() {
-            this.aborted = true;
-          }
-        }
+        });
 
         const hls = new Hls({
           enableWorker: true,
           lowLatencyMode: false,
+          startPosition: sourceSnapshot.inProgress ? 0 : -1,
+          liveSyncDurationCount: 2,
+          liveMaxLatencyDurationCount: 6,
+          pLoader: P2PHlsLoader,
           fLoader: P2PHlsLoader
         });
         previewHlsRef.current = hls;
 
         const markHlsReady = () => {
+          setHlsFirstFrameReady(true);
+          setHlsBuffering((prev) => (prev.active ? { ...prev, active: false } : prev));
           if (hlsReadyRef.current) {
             return;
           }
           hlsReadyRef.current = true;
           onFirstFrame?.();
+        };
+
+        const alignFirstBufferedFrame = () => {
+          try {
+            if (hlsReadyRef.current || !video?.buffered || video.buffered.length === 0) {
+              return;
+            }
+            const firstStart = video.buffered.start(0);
+            if (Number.isFinite(firstStart) && video.currentTime < firstStart) {
+              video.currentTime = firstStart + 0.01;
+            }
+            if (video.paused && !video.ended) {
+              video.play().catch(() => {});
+            }
+          } catch {
+          }
         };
 
         hls.on(Hls.Events.MANIFEST_LOADING, () => {
@@ -1017,12 +1015,14 @@ export default function PreviewModal({
         });
         hls.on(Hls.Events.BUFFER_APPENDED, () => {
           setPreviewDebug((prev) => ({ ...prev, hlsState: "buffer-appended", lastHlsEvent: "BUFFER_APPENDED" }));
+          alignFirstBufferedFrame();
           if ((video.readyState || 0) >= 2) {
             markHlsReady();
           }
         });
         hls.on(Hls.Events.FRAG_BUFFERED, () => {
           setPreviewDebug((prev) => ({ ...prev, hlsState: "frag-buffered", lastHlsEvent: "FRAG_BUFFERED" }));
+          alignFirstBufferedFrame();
           markHlsReady();
         });
 
@@ -1057,7 +1057,7 @@ export default function PreviewModal({
         hls.attachMedia(video);
         hls.on(Hls.Events.MEDIA_ATTACHED, () => {
           setPreviewDebug((prev) => ({ ...prev, hlsState: "media-attached", lastHlsEvent: "MEDIA_ATTACHED" }));
-          hls.loadSource(manifestDataUrl);
+          hls.loadSource(manifestUrl);
         });
       } catch (error) {
         setPreviewDebug((prev) => ({
@@ -1680,6 +1680,9 @@ export default function PreviewModal({
             </div>
           </div>
           <div className="previewToolbar">
+            {previewHlsSource && progressiveTranscoding ? (
+              <Badge appearance="outline" color="informative">边转边播</Badge>
+            ) : null}
             {previewHlsSource && availableHlsProfiles.length > 1 ? (
               <Dropdown
                 className="filterDropdown dialogDropdown previewResolutionDropdown"
@@ -1915,6 +1918,20 @@ export default function PreviewModal({
                       <Caption1>缓冲 {previewMime.startsWith("video/") ? `${previewDebug.bufferedAhead.toFixed(1)}s` : "-"}</Caption1>
                     </div>
                     <div className="previewDebugRow emphasis compactRow">
+                      <Caption1>
+                        通道 {liveRouteDiag?.route === "direct"
+                          ? `P2P 直连 (${liveRouteDiag.routeLabel || "direct"})`
+                          : liveRouteDiag?.route === "relay"
+                            ? `服务器中继 (${liveRouteDiag.routeLabel || "relay"})`
+                            : "探测中"}
+                      </Caption1>
+                      <Caption1>
+                        {liveRouteDiag?.localCandidateAddress && liveRouteDiag?.remoteCandidateAddress
+                          ? `${liveRouteDiag.localCandidateAddress} → ${liveRouteDiag.remoteCandidateAddress}`
+                          : (liveRouteDiag?.currentRecvBps ? `${formatBytes(liveRouteDiag.currentRecvBps)}/s` : "-")}
+                      </Caption1>
+                    </div>
+                    <div className="previewDebugRow emphasis compactRow">
                       <Caption1>首帧 {previewDebug.firstFrameAt || "-"}</Caption1>
                       <Caption1>错误 {previewDebug.segmentErrors || 0}</Caption1>
                     </div>
@@ -1960,15 +1977,75 @@ export default function PreviewModal({
                 playing={videoPlaying}
                 forceControlsVisible={pageFillActive}
               >
-                <div className="previewVideoViewportFrame">
+                <div className="previewVideoViewportFrame" style={{ position: "relative" }}>
                   <video
                     ref={previewVideoRef}
                     src={previewHlsSource ? undefined : previewUrl}
                     className="preview"
-                    onLoadedData={onFirstFrame}
-                    onPlaying={onFirstFrame}
+                    onLoadedData={() => {
+                      setHlsFirstFrameReady(true);
+                      setHlsBuffering((prev) => (prev.active ? { ...prev, active: false } : prev));
+                      onFirstFrame?.();
+                    }}
+                    onPlaying={() => {
+                      setHlsFirstFrameReady(true);
+                      setHlsBuffering((prev) => (prev.active ? { ...prev, active: false } : prev));
+                      onFirstFrame?.();
+                    }}
                     playsInline
                   />
+                  {previewHlsSource && !hlsFirstFrameReady ? (
+                    <div
+                      style={{
+                        position: "absolute",
+                        inset: 0,
+                        display: "flex",
+                        flexDirection: "column",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        gap: 10,
+                        padding: 16,
+                        background: "rgba(7, 9, 12, 0.72)",
+                        zIndex: 2,
+                        pointerEvents: "auto"
+                      }}
+                    >
+                      <Spinner size="medium" />
+                      <Caption1 style={{ color: "#e9edf0", textAlign: "center" }}>
+                        {hlsBuffering.total > 0
+                          ? `正在缓冲首帧… ${formatBytes(hlsBuffering.loaded)} / ${formatBytes(hlsBuffering.total)}${hlsBuffering.speedBps > 0 ? ` (${formatBytes(hlsBuffering.speedBps)}/s)` : ""}`
+                          : "正在缓冲首帧分片…"}
+                      </Caption1>
+                      {(() => {
+                        const activeHeight = Number(
+                          availableHlsProfiles.find((item) => String(item?.id || "") === activeHlsProfile)?.height
+                          || Number.parseInt(activeHlsProfile, 10)
+                          || 0
+                        );
+                        const lowerProfiles = availableHlsProfiles.filter((item) => ["720p", "480p"].includes(String(item?.id || "")));
+                        if (!onSelectHlsProfile || activeHeight <= 720 || hlsBuffering.elapsedMs < 4000 || lowerProfiles.length === 0) {
+                          return null;
+                        }
+                        return (
+                          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "center" }}>
+                            {lowerProfiles.map((item) => (
+                              <Button
+                                key={item.id}
+                                size="small"
+                                appearance="secondary"
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  onSelectHlsProfile(item.id);
+                                }}
+                              >
+                                {`切换 ${item.label || item.id}`}
+                              </Button>
+                            ))}
+                          </div>
+                        );
+                      })()}
+                    </div>
+                  ) : null}
                 </div>
               </VideoViewportSurface>
             )}

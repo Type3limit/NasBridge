@@ -62,6 +62,12 @@ export async function importFileIntoLibrary(options = {}) {
   await moveFileWithFallback(sourcePath, uniqueTargetPath);
   const stat = await fs.promises.stat(uniqueTargetPath);
   const relativePath = normalizeRelativePath(path.relative(storageRoot, uniqueTargetPath));
+  if (typeof options.scheduleHlsWarmup === "function") {
+    try {
+      options.scheduleHlsWarmup(uniqueTargetPath);
+    } catch {
+    }
+  }
   return {
     absolutePath: uniqueTargetPath,
     relativePath,

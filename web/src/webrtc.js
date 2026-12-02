@@ -1,5 +1,13 @@
 import { toWsUrl } from "./api";
 import { samplePeerNode } from './replicas.js';
+import {
+  buildWebIceServers,
+  extractCandidateAddress,
+  extractCandidateType,
+  isLinkLocalCandidateAddress,
+  isLoopbackCandidateAddress,
+  partitionWebDelayedCandidates
+} from "./webrtcIceHelpers.js";
 
 const FILE_TRANSFER_TIMEOUT_MS = 300_000;
 const PEER_IDLE_CLOSE_MS = 60_000;
@@ -120,30 +128,7 @@ function resolvePeerRole(channelOrRole) {
 }
 
 function buildIceServers() {
-  const servers = [];
-  const stunUrl = import.meta.env.VITE_STUN_URL;
-  const turnUrl = import.meta.env.VITE_TURN_URL;
-  const turnUsername = import.meta.env.VITE_TURN_USERNAME;
-  const turnCredential = import.meta.env.VITE_TURN_CREDENTIAL;
-
-  // Normalise URLs: auto-prepend scheme if the user omitted it in .env
-  const normaliseStun = (u) => (u && !u.includes(":") ? `stun:${u}` : u);
-  const normaliseTurn = (u) => (u && !/^turns?:/.test(u) ? `turn:${u}` : u);
-
-  if (stunUrl) {
-    servers.push({ urls: [normaliseStun(stunUrl)] });
-  }
-  if (turnUrl && turnUsername && turnCredential) {
-    servers.push({
-      urls: [normaliseTurn(turnUrl)],
-      username: turnUsername,
-      credential: turnCredential
-    });
-  }
-  if (!servers.length) {
-    servers.push({ urls: ["stun:stun.l.google.com:19302"] });
-  }
-  return servers;
+  return buildWebIceServers(import.meta.env);
 }
 
 function readIceCandidatePoolSize() {
@@ -174,35 +159,6 @@ function readRelayCandidateDelayMs() {
 
 function readRelayUpgradeDelayMs() {
   return readCandidateDelayMs(import.meta.env.VITE_P2P_RELAY_UPGRADE_DELAY_MS, 5000);
-}
-
-function extractCandidateAddress(candidate) {
-  const direct = String(candidate?.address || candidate?.ip || "").trim();
-  if (direct) {
-    return direct;
-  }
-  const parts = String(candidate?.candidate || "").trim().split(/\s+/);
-  return String(parts[4] || "").trim();
-}
-
-function extractCandidateType(candidate) {
-  const direct = String(candidate?.type || candidate?.candidateType || "").trim();
-  if (direct) {
-    return direct;
-  }
-  const parts = String(candidate?.candidate || "").trim().split(/\s+/);
-  const typeIndex = parts.indexOf("typ");
-  return typeIndex >= 0 ? String(parts[typeIndex + 1] || "").trim() : "";
-}
-
-function isLoopbackCandidateAddress(address = "") {
-  const value = String(address || "").trim().toLowerCase();
-  return value === "127.0.0.1" || value === "::1" || value === "localhost";
-}
-
-function isLinkLocalCandidateAddress(address = "") {
-  const value = String(address || "").trim().toLowerCase();
-  return value.startsWith("169.254.") || value.startsWith("fe80:");
 }
 
 function getCandidateSignalDelayMs(candidateType, delays) {
@@ -400,6 +356,15 @@ export class P2PBridge {
   setDiagnosticsListener(listener) {
     this.diagnosticsListener = listener;
     this.emitDiagnostics();
+  }
+
+  getDiagnosticsSnapshot() {
+    return {
+      wsState: this.diagnostics.wsState,
+      wsUrl: this.diagnostics.wsUrl,
+      wsLastError: this.diagnostics.wsLastError,
+      clients: { ...this.diagnostics.clients }
+    };
   }
 
   addServerMessageListener(listener) {
@@ -654,6 +619,10 @@ export class P2PBridge {
 
     this.peers.delete(clientId);
     this.lastClientActivity.delete(clientId);
+    try {
+      peer.cleanupTimers?.();
+    } catch {
+    }
 
     const timer = this.statsTimers.get(clientId);
     if (timer) {
@@ -852,6 +821,28 @@ export class P2PBridge {
     let delayedCandidates = [];
     let delayedCandidateTimer = null;
 
+    const isPeerConnected = () => (
+      pc.connectionState === "connected"
+      || pc.iceConnectionState === "connected"
+      || pc.iceConnectionState === "completed"
+    );
+
+    peer.cleanupTimers = () => {
+      if (disconnectTimer) {
+        clearTimeout(disconnectTimer);
+        disconnectTimer = null;
+      }
+      if (restartTimer) {
+        clearTimeout(restartTimer);
+        restartTimer = null;
+      }
+      if (delayedCandidateTimer) {
+        clearTimeout(delayedCandidateTimer);
+        delayedCandidateTimer = null;
+      }
+      delayedCandidates = [];
+    };
+
     const armRestartTimer = () => {
       if (!peer.initiator || (this.peerRestartAttempts.get(clientId) || 0) >= 2) {
         return;
@@ -877,28 +868,27 @@ export class P2PBridge {
       }
       const nextReleaseAt = delayedCandidates.reduce((min, entry) => Math.min(min, entry.releaseAt), delayedCandidates[0].releaseAt);
       delayedCandidateTimer = setTimeout(() => {
-        flushDelayedCandidates();
+        flushDelayedCandidates({ gatheringComplete: false });
       }, Math.max(0, nextReleaseAt - Date.now()));
     };
 
-    const flushDelayedCandidates = (force = false) => {
+    const flushDelayedCandidates = ({ gatheringComplete = false } = {}) => {
       if (delayedCandidateTimer) {
         clearTimeout(delayedCandidateTimer);
         delayedCandidateTimer = null;
       }
-      const now = Date.now();
-      const pending = force
-        ? delayedCandidates
-        : delayedCandidates.filter((entry) => entry.releaseAt <= now);
-      delayedCandidates = force
-        ? []
-        : delayedCandidates.filter((entry) => entry.releaseAt > now);
+      const { toSend, remaining } = partitionWebDelayedCandidates(delayedCandidates, {
+        now: Date.now(),
+        gatheringComplete,
+        isConnected: isPeerConnected()
+      });
+      delayedCandidates = remaining;
       if (this.peers.get(clientId) !== peer) {
         // The storage node has already moved on to a newer connection.
         delayedCandidates = [];
         return;
       }
-      for (const entry of pending) {
+      for (const entry of toSend) {
         this.sendSignal(clientId, { kind: "ice", candidate: entry.candidate }).catch(() => {});
       }
       if (delayedCandidates.length) {
@@ -915,7 +905,10 @@ export class P2PBridge {
       }
       const candidateDelayMs = getCandidateSignalDelayMs(candidateType, this.candidateSignalDelayMs);
       if (candidateDelayMs > 0) {
-        delayedCandidates.push({ candidate, releaseAt: Date.now() + candidateDelayMs });
+        if (candidateType === "relay" && isPeerConnected()) {
+          return;
+        }
+        delayedCandidates.push({ candidate, candidateType, releaseAt: Date.now() + candidateDelayMs });
         scheduleDelayedCandidateFlush();
         this.logInfo("ice-candidate-delay", clientId, candidateType, candidateAddress || "?", `${candidateDelayMs}ms`);
         return;
@@ -926,7 +919,7 @@ export class P2PBridge {
     pc.onicecandidate = (event) => {
       if (!event.candidate) {
         this.logInfo("ice-gathering-complete", clientId);
-        flushDelayedCandidates(true);
+        flushDelayedCandidates({ gatheringComplete: true });
         return;
       }
       const c = event.candidate;
@@ -939,6 +932,11 @@ export class P2PBridge {
       this.updateClientDiagnostics(clientId, { iceState: pc.iceConnectionState });
       if (pc.iceConnectionState === "checking") {
         armRestartTimer();
+        return;
+      }
+      if (pc.iceConnectionState === "connected" || pc.iceConnectionState === "completed") {
+        flushDelayedCandidates({ gatheringComplete: false });
+        this.collectRouteDiagnostics(clientId, pc);
       }
     };
 
@@ -955,6 +953,8 @@ export class P2PBridge {
           clearTimeout(restartTimer);
           restartTimer = null;
         }
+        flushDelayedCandidates({ gatheringComplete: false });
+        this.collectRouteDiagnostics(clientId, pc);
         return;
       }
       if (pc.connectionState === "failed" || pc.connectionState === "closed") {
@@ -1881,6 +1881,8 @@ export class P2PBridge {
             resolve({
               manifest: String(message.manifest || ""),
               hlsId: String(message.hlsId || ""),
+              inProgress: Boolean(message.inProgress),
+              cacheMiss: Boolean(message.cacheMiss),
               profile: String(message.profile || options.profile || "720p"),
               codec: String(message.codec || ""),
               availableProfiles: Array.isArray(message.availableProfiles) ? message.availableProfiles : [],
@@ -1904,7 +1906,47 @@ export class P2PBridge {
           type: "get-hls-manifest",
           path: relativePath,
           requestId,
-          profile: options.profile || "720p"
+          profile: options.profile || "720p",
+          cacheOnly: Boolean(options.cacheOnly)
+        }, options)));
+      });
+    }));
+  }
+
+  async getHlsManifestRefresh(clientId, hlsId, options = {}) {
+    this.markClientActivity(clientId);
+    const preferredChannel = options.channelName || "preview";
+    return this.enqueueClientTask(clientId, preferredChannel, async () => this.withPeerRetry(clientId, async (peer) => {
+      const { channel, opChannelName } = await this.getChannelForOp(peer, preferredChannel);
+      const requestId = this.generateRequestId();
+      this.log("op-start", "hls-manifest-refresh", clientId, hlsId, requestId);
+      return new Promise((resolve, reject) => {
+        const timeout = this.createOperationTimeout(clientId, opChannelName, requestId, options.timeoutMs || 20_000);
+        const opKey = this.opKey(clientId, opChannelName);
+        const ctx = {
+          requestId,
+          onHlsManifest: (message) => {
+            clearTimeout(timeout);
+            this.currentOp.delete(opKey);
+            this.log("op-done", "hls-manifest-refresh", clientId, requestId, message.hlsId || hlsId);
+            resolve({
+              manifest: String(message.manifest || ""),
+              hlsId: String(message.hlsId || hlsId),
+              inProgress: Boolean(message.inProgress)
+            });
+          },
+          onError: (error) => {
+            clearTimeout(timeout);
+            this.currentOp.delete(opKey);
+            this.log("op-error", "hls-manifest-refresh", clientId, requestId, error?.message || error);
+            reject(error);
+          }
+        };
+        this.currentOp.set(opKey, ctx);
+        channel.send(JSON.stringify(this.buildRequestPayload({
+          type: "get-hls-manifest-refresh",
+          requestId,
+          hlsId
         }, options)));
       });
     }));
@@ -1924,16 +1966,26 @@ export class P2PBridge {
           requestId,
           meta: null,
           chunks: [],
+          receivedBytes: 0,
+          lastProgressAt: 0,
           onMeta: (message) => {
             ctx.meta = message;
+            options.onProgress?.({ loaded: ctx.receivedBytes, total: Number(message?.size || 0) });
           },
           onChunk: (chunk) => {
             ctx.chunks.push(chunk);
+            ctx.receivedBytes += Number(chunk?.byteLength || chunk?.length || 0);
+            const now = Date.now();
+            if (now - ctx.lastProgressAt >= 150) {
+              ctx.lastProgressAt = now;
+              options.onProgress?.({ loaded: ctx.receivedBytes, total: Number(ctx.meta?.size || 0) });
+            }
           },
           onEnd: () => {
             clearTimeout(timeout);
             this.currentOp.delete(opKey);
             const blob = new Blob(ctx.chunks, { type: ctx.meta?.mimeType || "video/mp2t" });
+            options.onProgress?.({ loaded: blob.size, total: Number(ctx.meta?.size || blob.size || 0) });
             this.log("op-done", "hls-segment", clientId, requestId, `bytes=${blob.size}`);
             resolve({ blob, meta: ctx.meta });
           },
@@ -2980,6 +3032,13 @@ export class P2PBridgePool {
     this.emitDiagnostics();
   }
 
+  getDiagnosticsSnapshot() {
+    for (const [role, bridge] of this.bridges.entries()) {
+      this.roleSnapshots[role] = bridge.getDiagnosticsSnapshot();
+    }
+    return mergeDiagnosticsSnapshots(this.roleSnapshots);
+  }
+
   onServerMessage(listener) {
     return this.getBridge("control").addServerMessageListener(listener);
   }
@@ -3093,6 +3152,10 @@ export class P2PBridgePool {
 
   getHlsManifest(clientId, relativePath, options = {}) {
     return this.getBridge("preview").getHlsManifest(clientId, relativePath, options);
+  }
+
+  getHlsManifestRefresh(clientId, hlsId, options = {}) {
+    return this.getBridge("preview").getHlsManifestRefresh(clientId, hlsId, options);
   }
 
   getHlsSegment(clientId, hlsId, segmentName, options = {}) {

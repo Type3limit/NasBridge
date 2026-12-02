@@ -297,10 +297,12 @@ export default function TVStream({ authToken, setMessage }) {
           setMessage?.(data.error || "社区直播源加载失败", "error");
           return;
         }
-        setChannels(data.channels);
-        setGroups(data.groups);
-        setExpandedGroups(new Set(data.groups.slice(0, 2)));
-        setBuiltinMeta({ updatedAt: data.updatedAt, channelCount: data.channels.length });
+        const nextChannels = Array.isArray(data?.channels) ? data.channels : [];
+        const nextGroups = Array.isArray(data?.groups) ? data.groups : [];
+        setChannels(nextChannels);
+        setGroups(nextGroups);
+        setExpandedGroups(new Set(nextGroups.slice(0, 2)));
+        setBuiltinMeta({ updatedAt: data?.updatedAt, channelCount: nextChannels.length });
         return;
       }
       let text;

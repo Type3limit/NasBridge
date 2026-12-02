@@ -553,11 +553,14 @@
 .previewModal :is(.commentEmptyCard, .commentLockedCard, .commentComposer, .commentComposer input, .commentComposer textarea, .commentIconButton) { border-radius: 0; }
 @media (max-width: 760px) {
   .previewOverlay .previewModal { grid-template-rows: auto minmax(0, 1fr); }
-  .previewOverlay .previewModal .previewTopBar { grid-template-columns: minmax(0, 1fr); row-gap: 10px; height: auto; max-height: none; padding: 12px 10px 10px 0; }
-  .previewModal .previewToolbar { width: calc(100% + 10px); min-width: 0; margin-left: 0; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; }
-  .previewHeaderTag { min-width: 0; padding: 0 12px 0 8px; font-size: 10px; letter-spacing: 1px; }
-  .previewModal .previewHeaderTitle { font-size: 15px !important; }
-  .previewModal .previewToolbarButton { width: 34px; height: 34px; min-width: 34px; }
+  .previewOverlay .previewModal .previewTopBar { grid-template-columns: minmax(0, 1fr); row-gap: 8px; height: auto; min-height: 0; max-height: none; padding: 10px 10px 8px; overflow: visible; }
+  .previewOverlay .previewModal .previewToolbar { display: flex; flex-wrap: wrap; align-items: center; width: 100%; min-width: 0; max-width: 100%; margin-left: 0; justify-content: flex-start; gap: 4px; padding: 2px; overflow: visible; }
+  .previewOverlay .previewModal .previewToolbar > * + * { border-left: 0; }
+  .previewOverlay .previewModal .previewToolbar .fui-Dropdown.previewResolutionDropdown { width: 82px; min-width: 82px; max-width: 82px; flex: 0 0 82px; height: 34px; min-height: 34px; border: 1px solid var(--stroke); }
+  .previewHeaderTag { min-width: 48px; padding: 4px 10px 4px 8px; font-size: 10px; letter-spacing: 1px; }
+  .previewModal .previewHeaderTitle { font-size: 14px !important; }
+  .previewOverlay .previewModal .previewToolbarButton { width: 34px; height: 34px; min-width: 34px; flex: 0 0 34px; border: 1px solid var(--stroke); border-radius: 0; }
+  .previewOverlay .previewModal .previewToolbar > .previewToolbarButton.danger { margin-left: auto; border-left: 1px solid var(--stroke-strong); }
 }
 
 /* ---------- Phone chat: full-bleed, one-line header, messages own the screen ---------- */

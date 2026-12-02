@@ -78,7 +78,7 @@ const THUMB_CACHE_MAX_BLOB_SIZE = 450 * 1024;
 const DESKTOP_STREAM_SAVE_THRESHOLD_BYTES = 512 * 1024 * 1024;
 const PREVIEW_FORCE_BLOB_MAX_SIZE = 120 * 1024 * 1024;
 const PREVIEW_FIRST_FRAME_TIMEOUT_MS = 8000;
-const PREVIEW_HLS_STALL_TIMEOUT_MS = 10000;
+const PREVIEW_HLS_STALL_TIMEOUT_MS = 45000;
 const IMAGE_PREVIEW_COMPRESS_THRESHOLD = 6 * 1024 * 1024;
 const P2P_PEER_ROLES = ["download", "upload", "preview", "control"];
 const MIME_PRESET_OPTIONS = [
@@ -3356,6 +3356,7 @@ export default function App() {
               path: file.path,
               hlsId: hlsResult.hlsId,
               manifest: hlsResult.manifest,
+              inProgress: Boolean(hlsResult.inProgress),
               codec: hlsResult.codec || "",
               profile: hlsResult.profile || requestedHlsProfile,
               availableProfiles: Array.isArray(hlsResult.availableProfiles) ? hlsResult.availableProfiles : [],

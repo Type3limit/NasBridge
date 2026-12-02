@@ -12,6 +12,7 @@ import {
   isAudioMime,
   getHlsPlaybackSupport
 } from "./media/mediaCapabilities.js";
+import { buildP2pHlsManifestUrl, createP2PHlsLoaderClass } from "./media/p2pHlsLoader.js";
 
 // ────────────────────────────────────────────────────────────
 // 常量
@@ -154,27 +155,6 @@ function toAlphaColor(opacity) {
 }
 
 // ────────────────────────────────────────────────────────────
-// P2P HLS 段 URL 工具（与 PreviewModal/GlobalMusicPlayer 保持一致）
-// ────────────────────────────────────────────────────────────
-function buildP2pHlsSegmentUrl(clientId, hlsId, segmentName) {
-  return `https://p2p-hls.local/segment/${encodeURIComponent(clientId)}/${encodeURIComponent(hlsId)}/${encodeURIComponent(segmentName)}`;
-}
-
-function parseP2pHlsSegmentUrl(url) {
-  try {
-    const parsed = new URL(url);
-    if (parsed.hostname !== "p2p-hls.local") return null;
-    const parts = parsed.pathname.split("/").filter(Boolean);
-    if (parts[0] !== "segment" || parts.length < 4) return null;
-    return {
-      clientId: decodeURIComponent(parts[1]),
-      hlsId: decodeURIComponent(parts[2]),
-      segmentName: decodeURIComponent(parts.slice(3).join("/"))
-    };
-  } catch { return null; }
-}
-
-// ────────────────────────────────────────────────────────────
 // 货架数据构建
 // ────────────────────────────────────────────────────────────
 const SHELF_PREVIEW_COUNT = 12;
@@ -198,66 +178,6 @@ function buildShelves(playableFiles, continueList, onlineClientIds) {
   const audio = onlineFiles.filter((f) => isAudioMime(f.mimeType));
 
   return { recent, continueFiles, favorites, audio };
-}
-
-// ────────────────────────────────────────────────────────────
-// P2P HLS Loader 工厂（复用于主播放器和 Hero 背景视频）
-// ────────────────────────────────────────────────────────────
-function createP2PHlsLoaderClass(p2pInstance) {
-  const newHlsStats = () => ({
-    aborted: false, loaded: 0, retry: 0, total: 0, chunkCount: 0, bwEstimate: 0,
-    loading: { start: 0, first: 0, end: 0 },
-    parsing: { start: 0, end: 0 }, buffering: { start: 0, first: 0, end: 0 }
-  });
-  return class P2PHlsLoader {
-    constructor() {
-      this.aborted = false;
-      this.stats = newHlsStats();
-    }
-    load(context, _config, callbacks) {
-      this.stats = newHlsStats();
-      this.stats.loading.start = performance.now();
-      const self = this;
-      (async () => {
-        try {
-          if (self.aborted) return;
-          const parsed = parseP2pHlsSegmentUrl(context.url);
-          if (!parsed) {
-            const resp = await fetch(context.url);
-            if (!resp.ok) throw new Error(`fetch failed: ${resp.status}`);
-            const isText = context.type === "manifest" || context.type === "level";
-            const data = isText ? await resp.text() : await resp.arrayBuffer();
-            const now = performance.now();
-            self.stats.loading.first = self.stats.loading.end = now;
-            self.stats.loaded = self.stats.total = isText ? data.length : data.byteLength;
-            self.stats.chunkCount = 1;
-            callbacks.onSuccess({ url: context.url, data }, self.stats, context, null);
-            return;
-          }
-          const response = await p2pInstance.getHlsSegment(
-            parsed.clientId, parsed.hlsId, parsed.segmentName, { timeoutMs: 120_000 }
-          );
-          if (self.aborted) return;
-          const data = await response.blob.arrayBuffer();
-          const now = performance.now();
-          self.stats.loading.first = self.stats.loading.end = now;
-          self.stats.loaded = self.stats.total = data.byteLength;
-          self.stats.chunkCount = 1;
-          callbacks.onSuccess({ url: context.url, data }, self.stats, context, response);
-        } catch (err) {
-          if (self.aborted) return;
-          self.stats.loading.end = performance.now();
-          callbacks.onError({ code: 0, text: err.message || "hls load failed" }, context, null, self.stats);
-        }
-      })();
-    }
-    abort() {
-      this.aborted = true;
-      this.stats.aborted = true;
-      this.stats.loading.end = performance.now();
-    }
-    destroy() { this.aborted = true; }
-  };
 }
 
 // ────────────────────────────────────────────────────────────
@@ -897,28 +817,26 @@ export default function LivingRoomPage() {
         if (stale || !hlsCap.supported) return;
 
         const hlsResult = await p2p.getHlsManifest(file.clientId, file.path, {
+          profile: "max",
+          cacheOnly: true,
           onProgress: () => {}
         });
-        if (stale) return;
+        if (stale || hlsResult?.cacheMiss || !hlsResult?.manifest) return;
 
         const mod = await import("hls.js");
         const Hls = mod.default;
         if (!Hls?.isSupported?.() || stale) return;
 
-        const rewrittenManifest = String(hlsResult.manifest || "")
-          .split(/\r?\n/)
-          .map((line) => {
-            const trimmed = line.trim();
-            if (!trimmed || trimmed.startsWith("#")) return line;
-            return buildP2pHlsSegmentUrl(file.clientId, hlsResult.hlsId, trimmed);
-          })
-          .join("\n");
-        const manifestDataUrl = `data:application/vnd.apple.mpegurl;charset=utf-8,${encodeURIComponent(rewrittenManifest)}`;
-
-        const P2PHlsLoaderClass = createP2PHlsLoaderClass(p2p);
+        const manifestUrl = buildP2pHlsManifestUrl(file.clientId, hlsResult.hlsId);
+        const P2PHlsLoaderClass = createP2PHlsLoaderClass(p2p, {
+          initialManifest: hlsResult.manifest || "",
+          isDisposed: () => stale
+        });
         const hls = new Hls({
           enableWorker: true,
           lowLatencyMode: false,
+          startPosition: hlsResult.inProgress ? 0 : -1,
+          pLoader: P2PHlsLoaderClass,
           fLoader: P2PHlsLoaderClass,
           maxBufferLength: 12,
           maxMaxBufferLength: 20,
@@ -933,7 +851,7 @@ export default function LivingRoomPage() {
         if (!video || stale) { hls.destroy(); heroBgHlsRef.current = null; return; }
 
         hls.attachMedia(video);
-        hls.on(Hls.Events.MEDIA_ATTACHED, () => { hls.loadSource(manifestDataUrl); });
+        hls.on(Hls.Events.MEDIA_ATTACHED, () => { hls.loadSource(manifestUrl); });
         hls.on(Hls.Events.MANIFEST_PARSED, () => {
           if (stale || !heroBgVideoRef.current) return;
           const vid = heroBgVideoRef.current;
@@ -1116,74 +1034,21 @@ export default function LivingRoomPage() {
             const Hls = mod.default;
             if (!Hls?.isSupported?.()) throw new Error("hls.js not supported");
 
-            // 将 manifest 中的段名重写为 P2P URL
-            const rewrittenManifest = String(hlsResult.manifest || "")
-              .split(/\r?\n/)
-              .map((line) => {
-                const trimmed = line.trim();
-                if (!trimmed || trimmed.startsWith("#")) return line;
-                return buildP2pHlsSegmentUrl(file.clientId, hlsResult.hlsId, trimmed);
-              })
-              .join("\n");
-            const manifestDataUrl = `data:application/vnd.apple.mpegurl;charset=utf-8,${encodeURIComponent(rewrittenManifest)}`;
-
-            const currentP2p = p2p;
-            const newHlsStats = () => ({
-              aborted: false, loaded: 0, retry: 0, total: 0, chunkCount: 0, bwEstimate: 0,
-              loading: { start: 0, first: 0, end: 0 },
-              parsing: { start: 0, end: 0 }, buffering: { start: 0, first: 0, end: 0 }
+            const manifestUrl = buildP2pHlsManifestUrl(file.clientId, hlsResult.hlsId);
+            const P2PHlsLoader = createP2PHlsLoaderClass(p2p, {
+              initialManifest: hlsResult.manifest || "",
+              isDisposed: () => sessionId !== sessionIdRef.current
             });
-            class P2PHlsLoader {
-              constructor() {
-                this.aborted = false;
-                this.stats = newHlsStats(); // hls.js 外部会直接读取 loader.stats
-              }
-              load(context, _config, callbacks) {
-                this.stats = newHlsStats();
-                this.stats.loading.start = performance.now();
-                const self = this;
-                (async () => {
-                  try {
-                    if (self.aborted) return;
-                    const parsed = parseP2pHlsSegmentUrl(context.url);
-                    if (!parsed) {
-                      const resp = await fetch(context.url);
-                      if (!resp.ok) throw new Error(`fetch failed: ${resp.status}`);
-                      const isText = context.type === "manifest" || context.type === "level";
-                      const data = isText ? await resp.text() : await resp.arrayBuffer();
-                      const now = performance.now();
-                      self.stats.loading.first = self.stats.loading.end = now;
-                      self.stats.loaded = self.stats.total = isText ? data.length : data.byteLength;
-                      self.stats.chunkCount = 1;
-                      callbacks.onSuccess({ url: context.url, data }, self.stats, context, null);
-                      return;
-                    }
-                    const response = await currentP2p.getHlsSegment(
-                      parsed.clientId, parsed.hlsId, parsed.segmentName, { timeoutMs: 120_000 }
-                    );
-                    if (self.aborted) return;
-                    const data = await response.blob.arrayBuffer();
-                    const now = performance.now();
-                    self.stats.loading.first = self.stats.loading.end = now;
-                    self.stats.loaded = self.stats.total = data.byteLength;
-                    self.stats.chunkCount = 1;
-                    callbacks.onSuccess({ url: context.url, data }, self.stats, context, response);
-                  } catch (err) {
-                    if (self.aborted) return;
-                    self.stats.loading.end = performance.now();
-                    callbacks.onError({ code: 0, text: err.message || "hls load failed" }, context, null, self.stats);
-                  }
-                })();
-              }
-              abort() {
-                this.aborted = true;
-                this.stats.aborted = true;
-                this.stats.loading.end = performance.now();
-              }
-              destroy() { this.aborted = true; }
-            }
 
-            const hls = new Hls({ enableWorker: true, lowLatencyMode: false, fLoader: P2PHlsLoader });
+            const hls = new Hls({
+              enableWorker: true,
+              lowLatencyMode: false,
+              startPosition: hlsResult.inProgress ? 0 : -1,
+              liveSyncDurationCount: 2,
+              liveMaxLatencyDurationCount: 6,
+              pLoader: P2PHlsLoader,
+              fLoader: P2PHlsLoader
+            });
             hlsRef.current = hls;
             hls.on(Hls.Events.ERROR, (_, data) => {
               if (!data.fatal) return;
@@ -1196,7 +1061,7 @@ export default function LivingRoomPage() {
               video.load(); // 重置视频元素，清除上一次 HLS 残留的 MediaSource
               hls.attachMedia(video);
               hls.on(Hls.Events.MEDIA_ATTACHED, () => {
-                hls.loadSource(manifestDataUrl);
+                hls.loadSource(manifestUrl);
               });
               hls.on(Hls.Events.MANIFEST_PARSED, () => {
                 if (sessionId !== sessionIdRef.current) return;
