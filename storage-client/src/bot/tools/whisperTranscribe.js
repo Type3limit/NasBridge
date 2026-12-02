@@ -90,7 +90,7 @@ export async function extractAudioWithFfmpeg(videoPath, outputDir, options = {})
     });
     proc.on("close", async (code) => {
       if (signal?.aborted) {
-        return;
+        return reject(Object.assign(new Error("job cancelled"), { name: "AbortError" }));
       }
       if (code !== 0) {
         return reject(new Error(`ffmpeg audio extraction failed (code ${code}): ${stderr.slice(-400)}`));
@@ -160,7 +160,7 @@ export async function transcribeWithWhisperCpp(audioPath, outputDir, options = {
     });
     proc.on("close", async (code) => {
       if (signal?.aborted) {
-        return;
+        return reject(Object.assign(new Error("job cancelled"), { name: "AbortError" }));
       }
       if (code !== 0) {
         return reject(new Error(`whisper.cpp transcription failed (code ${code}): ${output.slice(-600)}`));

@@ -106,7 +106,7 @@ function dedupeCookies(cookies = []) {
   return [...map.values()];
 }
 
-export function getDefaultBilibiliCookieFilePath(baseDir = process.cwd()) {
+export function getDefaultBilibiliCookieFilePath(baseDir = process.env.STORAGE_ROOT || process.cwd()) {
   const appDataDirName = String(process.env.BOT_APP_DATA_DIR_NAME || ".nas-bot").trim() || ".nas-bot";
   return path.resolve(String(baseDir || process.cwd()), appDataDirName, DEFAULT_BILIBILI_COOKIE_FILE_NAME);
 }
@@ -116,7 +116,7 @@ export function getDefaultBilibiliAuthStatePath(baseDir = process.cwd()) {
   return path.resolve(String(baseDir || process.cwd()), appDataDirName, DEFAULT_BILIBILI_AUTH_STATE_FILE_NAME);
 }
 
-export function getPreferredBilibiliCookieFilePath(baseDir = process.cwd()) {
+export function getPreferredBilibiliCookieFilePath(baseDir = process.env.STORAGE_ROOT || process.cwd()) {
   const cookieFile = String(process.env.BOT_BILIBILI_COOKIE_FILE || "").trim();
   return cookieFile ? path.resolve(cookieFile) : getDefaultBilibiliCookieFilePath(baseDir);
 }
@@ -157,7 +157,7 @@ function parseSetCookieHeaders(setCookieHeaders = []) {
 }
 
 async function readCookieFile(targetUrl = "https://www.bilibili.com/") {
-  const cookieFile = getPreferredBilibiliCookieFilePath(process.cwd());
+  const cookieFile = getPreferredBilibiliCookieFilePath();
   if (!cookieFile) {
     return [];
   }

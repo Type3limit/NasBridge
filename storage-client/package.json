@@ -3,11 +3,15 @@
   "version": "0.1.0",
   "type": "module",
   "main": "src/index.js",
+  "bin": {
+    "bili-analyze": "src/cli/bili-analyze.js"
+  },
   "scripts": {
     "dev": "node src/index.js",
     "dev:plain": "node src/index.js",
     "dev:watch": "node --watch-path=src src/index.js",
     "start": "node src/index.js",
+    "bili-analyze": "node src/cli/bili-analyze.js",
     "test:agent": "node --test test/ai-agent/*.test.js"
   },
   "dependencies": {

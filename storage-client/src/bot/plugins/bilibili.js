@@ -25,6 +25,11 @@ const BILIBILI_AUTH_FILE_NAME = "bilibili-auth.json";
 const BILIBILI_COOKIE_FILE_NAME = "bilibili-cookies.json";
 const BILIBILI_QR_POLL_INTERVAL_MS = 2000;
 const BILIBILI_QR_LOGIN_TIMEOUT_MS = 10 * 60 * 1000;
+const BILIBILI_MEDIA_EXTENSION = /\.(mp4|mkv|webm|flv|mov|m4v|avi|ts|mpg|mpeg|m4s|m4a|mp3|ogg|opus|wav|flac)$/i;
+
+function isBilibiliMediaFile(filePath = "") {
+  return BILIBILI_MEDIA_EXTENSION.test(String(filePath));
+}
 
 function canonicalizeBilibiliVideoId(value = "") {
   const raw = String(value || "").trim();
@@ -900,7 +905,7 @@ async function writeReuseIndex(appDataRoot, index) {
   await fs.promises.writeFile(indexPath, `${JSON.stringify(index, null, 2)}\n`, "utf-8");
 }
 
-async function findReusableImport({ appDataRoot, storageRoot, targetFolder, source, metadata, downloadOptions }) {
+export async function findReusableImport({ appDataRoot, storageRoot, targetFolder, source, metadata, downloadOptions }) {
   const allKeys = buildSourceKeys(source, metadata, downloadOptions);
   const keys = hasSpecificSelection(downloadOptions)
     ? allKeys.filter((key) => key.startsWith("variant:"))
@@ -909,7 +914,7 @@ async function findReusableImport({ appDataRoot, storageRoot, targetFolder, sour
   for (const key of keys) {
     const hit = index?.[key];
     const relativePath = String(hit?.relativePath || "").trim();
-    if (!relativePath) {
+    if (!relativePath || !isBilibiliMediaFile(relativePath)) {
       continue;
     }
     const absolutePath = path.join(storageRoot, relativePath.replace(/\//g, path.sep));
@@ -934,7 +939,7 @@ async function findReusableImport({ appDataRoot, storageRoot, targetFolder, sour
   try {
     const entries = await fs.promises.readdir(targetDir, { withFileTypes: true });
     for (const entry of entries) {
-      if (!entry.isFile() || !entry.name.includes(`[${videoId}]`)) {
+      if (!entry.isFile() || !isBilibiliMediaFile(entry.name) || !entry.name.includes(`[${videoId}]`)) {
         continue;
       }
       const absolutePath = path.join(targetDir, entry.name);
@@ -1289,8 +1294,8 @@ async function runYtDlp(args, { cwd, onOutput, signal } = {}) {
 // yt-dlp only reads Netscape cookies.txt, but the bot saves its bilibili login as
 // Playwright JSON. Hand yt-dlp a converted copy in the job's temp dir; yt-dlp also
 // writes cookies back on exit, so the original file must not be passed directly.
-async function ytDlpCookieArgs(tempDir) {
-  const cookieFile = String(process.env.BOT_BILIBILI_COOKIE_FILE || "").trim();
+export async function ytDlpCookieArgs(tempDir, appDataRoot = "") {
+  const cookieFile = getBilibiliCookieStorePath(appDataRoot);
   if (!cookieFile) {
     return [];
   }
@@ -1331,8 +1336,8 @@ async function ytDlpCookieArgs(tempDir) {
   return ["--cookies", netscapeFile];
 }
 
-async function loadPlaywrightCookies(targetUrl) {
-  const bilibiliCookieFile = String(process.env.BOT_BILIBILI_COOKIE_FILE || "").trim();
+export async function loadPlaywrightCookies(targetUrl, appDataRoot = "") {
+  const bilibiliCookieFile = getBilibiliCookieStorePath(appDataRoot);
   if (!bilibiliCookieFile) {
     return [];
   }
@@ -1381,7 +1386,7 @@ async function loadPlaywrightCookies(targetUrl) {
   return cookies;
 }
 
-async function extractPlaywrightPageData(source) {
+async function extractPlaywrightPageData(source, appDataRoot = "") {
   const chromium = await loadPlaywrightChromium();
   if (!chromium) {
     throw new Error("playwright chromium is unavailable");
@@ -1389,7 +1394,7 @@ async function extractPlaywrightPageData(source) {
   const browser = await launchPlaywrightBrowser({ chromium, scope: "BOT_BILIBILI_PLAYWRIGHT" });
   try {
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-    const cookies = await loadPlaywrightCookies(source).catch(() => []);
+    const cookies = await loadPlaywrightCookies(source, appDataRoot).catch(() => []);
     if (cookies.length) {
       await context.addCookies(cookies);
     }
@@ -1577,7 +1582,7 @@ async function mergeStreamsWithFfmpeg(videoPath, audioPath, outputPath, api) {
   });
 }
 
-async function readMetadata(source, tempDir, api, downloadOptions = {}) {
+export async function readMetadata(source, tempDir, api, downloadOptions = {}) {
   try {
     const bundle = await getBilibiliVideoBundleFromSource(source, {
       signal: api?.signal,
@@ -1596,7 +1601,7 @@ async function readMetadata(source, tempDir, api, downloadOptions = {}) {
 
   if (bilibiliDownloadBackend !== "yt-dlp") {
     try {
-      const extracted = await extractPlaywrightPageData(source);
+      const extracted = await extractPlaywrightPageData(source, api?.appDataRoot);
       return { ...extracted.metadata, __playwright: extracted };
     } catch (error) {
       await api?.appendLog?.(`playwright metadata failed: ${error.message || error}`);
@@ -1605,7 +1610,7 @@ async function readMetadata(source, tempDir, api, downloadOptions = {}) {
       }
     }
   }
-  const args = ["--dump-single-json", "--no-warnings", "--skip-download", ...await ytDlpCookieArgs(tempDir)];
+  const args = ["--dump-single-json", "--no-warnings", "--skip-download", ...await ytDlpCookieArgs(tempDir, api?.appDataRoot)];
   args.push(source);
   const result = await runYtDlp(args, { cwd: tempDir });
   const lines = result.stdout.split(/\r?\n/).map((item) => item.trim()).filter(Boolean);
@@ -1649,7 +1654,7 @@ function pickDashVideoByQuality(videos = [], requestedQn = 0) {
   return pickBest(candidates);
 }
 
-async function findNewestDownloadedFile(rootDir) {
+export async function findNewestDownloadedFile(rootDir) {
   const candidates = [];
   async function walk(currentDir) {
     const entries = await fs.promises.readdir(currentDir, { withFileTypes: true });
@@ -1659,7 +1664,7 @@ async function findNewestDownloadedFile(rootDir) {
         await walk(absolutePath);
         continue;
       }
-      if (/\.(part|ytdl|temp|tmp)$/i.test(entry.name)) {
+      if (!isBilibiliMediaFile(entry.name)) {
         continue;
       }
       try {
@@ -1680,19 +1685,33 @@ async function findNewestDownloadedFile(rootDir) {
   return candidates[0]?.absolutePath || "";
 }
 
-function detectPrintedFilePath(lines, tempDir) {
+export function detectPrintedFilePath(lines, tempDir) {
   const normalizedTempDir = path.resolve(tempDir);
+  const resolveMediaFile = (candidate) => {
+    const resolved = path.resolve(normalizedTempDir, candidate);
+    const relative = path.relative(normalizedTempDir, resolved);
+    if (!relative || relative === ".." || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative) || !isBilibiliMediaFile(resolved)) {
+      return "";
+    }
+    try {
+      const stat = fs.lstatSync(resolved);
+      return stat.isFile() && stat.size > 0 ? resolved : "";
+    } catch {
+      return "";
+    }
+  };
   for (const line of [...lines].reverse()) {
     const value = String(line || "").trim().replace(/^"|"$/g, "");
     if (!value) continue;
-    if (fs.existsSync(value)) return path.resolve(value);
+    const printedPath = resolveMediaFile(value);
+    if (printedPath) return printedPath;
     const destinationMatch = value.match(/Destination:\s+(.+)$/i);
     const mergerMatch = value.match(/Merging formats into\s+"(.+)"/i);
     const movedMatch = value.match(/into\s+"(.+)"/i);
     const candidate = String(destinationMatch?.[1] || mergerMatch?.[1] || movedMatch?.[1] || "").trim().replace(/^"|"$/g, "");
     if (!candidate) continue;
-    const resolved = path.isAbsolute(candidate) ? candidate : path.join(normalizedTempDir, candidate);
-    if (fs.existsSync(resolved)) return path.resolve(resolved);
+    const resolved = resolveMediaFile(candidate);
+    if (resolved) return resolved;
   }
   return "";
 }
@@ -1707,7 +1726,7 @@ async function downloadMediaWithPlaywright(source, tempDir, api, metadata = {}, 
       page: downloadOptions.page,
       quality: downloadOptions.quality
     }).catch(() => null)
-    || await extractPlaywrightPageData(source);
+    || await extractPlaywrightPageData(source, api?.appDataRoot);
   const playData = bundle?.playData || {};
   const pageUrl = String(metadata?.webpage_url || bundle?.metadata?.webpage_url || source).trim();
   const mediaHeaders = await buildMediaHeaders(pageUrl, bundle?.userAgent || BILIBILI_USER_AGENT, bundle?.cookieHeader || "");
@@ -1786,7 +1805,7 @@ function buildYtDlpFormatSelector(quality = "") {
 
 async function downloadMediaWithYtDlp(source, tempDir, api, metadata = {}, downloadOptions = {}) {
   const outputTemplate = path.join(tempDir, "%(title).120B [%(id)s].%(ext)s");
-  const args = ["--newline", "--print", "after_move:filepath", "-o", outputTemplate, ...await ytDlpCookieArgs(tempDir)];
+  const args = ["--newline", "--print", "after_move:filepath", "-o", outputTemplate, ...await ytDlpCookieArgs(tempDir, api?.appDataRoot)];
   if (api.dependencies?.ffmpegPath && /[\\/]/.test(String(api.dependencies.ffmpegPath))) {
     args.push("--ffmpeg-location", path.dirname(String(api.dependencies.ffmpegPath)));
   }
@@ -1816,13 +1835,13 @@ async function downloadMediaWithYtDlp(source, tempDir, api, metadata = {}, downl
   const lines = `${result.stdout}\n${result.stderr}`.split(/\r?\n/).map((item) => item.trim()).filter(Boolean);
   const downloadedPath = detectPrintedFilePath(lines, tempDir) || await findNewestDownloadedFile(tempDir);
   if (!downloadedPath) {
-    throw new Error("yt-dlp completed but downloaded file path was not detected");
+    throw new Error("yt-dlp 已结束，但没有找到下载的视频或音频文件，请检查登录状态、观看权限和任务日志");
   }
   await api.appendLog(`downloaded file: ${downloadedPath}`);
   return path.resolve(downloadedPath);
 }
 
-async function downloadMedia(source, tempDir, api, metadata = {}, downloadOptions = {}) {
+export async function downloadMedia(source, tempDir, api, metadata = {}, downloadOptions = {}) {
   if (bilibiliDownloadBackend !== "yt-dlp") {
     try {
       await api.emitProgress({ phase: "download-remote", label: "解析中", percent: 10 });

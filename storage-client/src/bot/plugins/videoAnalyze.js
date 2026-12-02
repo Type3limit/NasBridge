@@ -112,7 +112,7 @@ async function resolveVideoInput(context, api) {
   throw new Error("video.analyze 需要提供 fileId、filePath 或 Bilibili 链接/BV号");
 }
 
-const SUMMARY_SYSTEM_PROMPT = `你是一个专业的视频内容分析助手。用户会提供一段视频的字幕文字。请根据字幕内容，提供一份结构清晰的中文内容总结，包含：
+export const SUMMARY_SYSTEM_PROMPT = `你是一个专业的视频内容分析助手。用户会提供一段视频的字幕文字。请根据字幕内容，提供一份结构清晰的中文内容总结，包含：
 1. 视频主题和核心内容（2-3句话）
 2. 主要知识点或亮点（用要点列举）
 3. 结论或实用建议（如适用）
