@@ -426,6 +426,11 @@ body:has(.overlay) .musicShell { z-index: 0; }
 .obsApp .tacMusicNow img, .obsApp .tacMusicCover { border-radius: 16px; border: 1px solid var(--glass-edge); box-shadow: 0 10px 26px -10px rgba(0, 0, 0, .55); }
 .obsApp .tacMusicBoard.playing .tacMusicNow img { animation: obsBreathScale 4s ease-in-out infinite; }
 .obsApp .tacMusicNowText strong { font: 650 22px/1.25 var(--font-sans); letter-spacing: -.01em; }
+/* The line being sung (MusicCommandBoard), easing in as each one starts. */
+.obsApp .tacMusicLyric { min-height: 1.5em; margin: 0; font: 500 13.5px/1.5 var(--font-sans); color: var(--text); }
+.obsApp .tacMusicLyric span { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; animation: tacLyricIn .45s var(--ease-out) backwards; }
+@keyframes tacLyricIn { from { opacity: 0; translate: 0 6px; } }
+@media (prefers-reduced-motion: reduce) { .obsApp .tacMusicLyric span { animation: none; } }
 .obsApp .tacMusicProgress { height: 4px; border-radius: 4px; background: linear-gradient(90deg, transparent var(--music-progress, 0%), var(--stroke) var(--music-progress, 0%)), var(--prism); }
 .obsApp .tacMusicControls button { height: 34px; border-radius: 999px; border-color: var(--glass-edge-strong); background: var(--glass-soft); font: 600 13px var(--font-sans); }
 .obsApp .tacMusicControls button:hover:not(:disabled) { border-color: var(--brand); }

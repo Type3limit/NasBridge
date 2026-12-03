@@ -1,7 +1,20 @@
-import { useContext } from "react";
+import { useContext, useMemo } from "react";
 import { PauseRegular, PlayRegular } from "@fluentui/react-icons";
 import { MusicPlayerContext } from "./GlobalMusicPlayer";
 import { PixelEq } from "../fx/Glyphs";
+import { parseLyrics } from "./lyrics";
+import { useActiveLine } from "./SyncedLyrics";
+
+// The line being sung, under the song, when its lyrics have stamps.
+function NowLyric({ text, clock }) {
+  const parsed = useMemo(() => parseLyrics(text), [text]);
+  const active = useActiveLine(parsed, clock);
+  if (!parsed.timed) {
+    return null;
+  }
+  const line = active >= 0 ? parsed.lines[active].text.split("\n")[0] || "♪" : "";
+  return <p className="tacMusicLyric"><span key={active}>{line}</span></p>;
+}
 
 // Command-center panel: the song on air, the next three, and today's DJs.
 export default function MusicCommandBoard() {
@@ -9,7 +22,7 @@ export default function MusicCommandBoard() {
   if (!ctx) {
     return null;
   }
-  const { currentTrack, isPlaying, togglePlay, nextTrack, openDeck, upcomingTracks = [], loopTracks = [], queueItems = [], skipLabel, mySkipVoted, progressPercent = 0, hostName } = ctx;
+  const { currentTrack, isPlaying, togglePlay, nextTrack, openDeck, upcomingTracks = [], loopTracks = [], queueItems = [], skipLabel, mySkipVoted, progressPercent = 0, lyricClock, hostName } = ctx;
   const looping = !upcomingTracks.length;
   const nextThree = (looping ? loopTracks : upcomingTracks).slice(0, 3);
   const today = new Date().toDateString();
@@ -34,6 +47,7 @@ export default function MusicCommandBoard() {
           <div className="tacMusicNowText">
             <strong title={currentTrack?.title || ""}>{currentTrack?.title || "还没有人点歌"}</strong>
             <span>{currentTrack ? `${currentTrack.artist || ""}${currentTrack.submittedBy ? ` · ${currentTrack.submittedBy} 点的` : ""}` : "点右上角的“点歌”，搜一首大家一起听"}</span>
+            {currentTrack ? <NowLyric text={currentTrack.lyrics} clock={lyricClock} /> : null}
             <i className="tacMusicProgress" style={{ "--music-progress": `${progressPercent}%` }} aria-hidden="true" />
             {currentTrack ? (
               <div className="tacMusicControls">

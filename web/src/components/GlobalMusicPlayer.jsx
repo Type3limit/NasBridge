@@ -1509,6 +1509,7 @@ export default function GlobalMusicPlayer({ p2p, clients = [], user = null, onTo
       skipsAtOnce,
       mySkipVoted,
       progressPercent,
+      lyricClock,
       hostName: hostClient?.name || ""
     }}>
       {/* Portaled to <body>: the top bar that mounts this has a backdrop filter, which would pin a fixed child to the bar. */}
