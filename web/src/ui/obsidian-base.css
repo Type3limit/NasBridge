@@ -105,19 +105,46 @@ body, #root { background: transparent !important; }
 :root .fui-Button:not(:disabled):hover, .iconActionButton:not(:disabled):hover, .obsLight:hover {
   background-image: radial-gradient(90px circle at var(--mx, 50%) var(--my, 50%), var(--sheen), transparent 70%);
 }
-/* The gliding tooltip (fx/MorphTip) as a glass pill: no side bar, no mono kicker. */
-:root .fxTip {
-  border: 1px solid var(--glass-edge-strong); border-radius: 14px;
-  background: linear-gradient(180deg, var(--glass-shine), transparent 60%), var(--glass-strong);
-  -webkit-backdrop-filter: blur(22px) saturate(1.6); backdrop-filter: blur(22px) saturate(1.6);
-  box-shadow: inset 0 1px 0 var(--glass-shine), 0 14px 34px rgba(0, 0, 0, .34);
+/* A spring with one small overshoot (linear() where supported). */
+:root { --spring: cubic-bezier(.22, 1.28, .36, 1); }
+@supports (transition-timing-function: linear(0, 1)) {
+  :root { --spring: linear(0, .009, .035 2.1%, .141 4.4%, .723 12.9%, .938 16.7%, 1.017 19.4%, 1.067 22.3%, 1.085 25.3%, 1.077 29%, 1.035 37.3%, 1.007 46.5%, .996 58.9%, 1); }
 }
-:root[data-theme="light"] .fxTip { box-shadow: inset 0 1px 0 var(--glass-shine), 0 14px 30px rgba(40, 44, 80, .16); }
+/* The gliding tooltip (fx/MorphTip) as a dynamic island: dark in both themes,
+   springing open from a pill, stretching as it glides to the next target. */
+:root .fxTip {
+  border: 1px solid rgba(255, 255, 255, .1); border-radius: 22px;
+  background: radial-gradient(120% 120% at 50% -30%, rgba(255, 255, 255, .1), transparent 60%), rgba(10, 11, 16, .95);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12), 0 16px 36px -10px rgba(0, 0, 0, .55);
+  scale: .72 .5; transition: transform .36s var(--spring), width .36s var(--spring), height .36s var(--spring), opacity .16s ease, scale .42s var(--spring);
+}
+:root .fxTip.on { scale: 1; }
+:root .fxTip.jump { transition: opacity .16s ease, scale .42s var(--spring); }
+:root[data-theme="light"] .fxTip { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12), 0 14px 30px -10px rgba(20, 22, 40, .42); }
 :root .fxTip::before { content: none; }
-:root .fxTipBody { padding: 8px 14px 9px; }
-:root .fxTipKicker { font: 600 11px/1.2 var(--font-sans); letter-spacing: 0; color: var(--brand); }
-:root .fxTipText { font: 600 13px/1.4 var(--font-sans); }
-:root .fxTipMeter { border-radius: 2px; }
+:root .fxTipBody { padding: 8px 16px 9px; }
+:root .fxTipKicker { font: 600 11px/1.2 var(--font-sans); letter-spacing: 0; color: #ffb347; }
+:root .fxTipText { font: 600 13px/1.4 var(--font-sans); color: #f4f2ee; }
+:root .fxTipGauge b { color: rgba(244, 242, 238, .7); }
+:root .fxTipMeter { border-radius: 2px; background: linear-gradient(90deg, #ffb347 calc(var(--fx-gauge) * 100%), rgba(255, 255, 255, .16) 0); }
+/* Chat popovers (assistants, mentions, emoji, files, the message menu): the
+   app's glass, springing open. Bot cards inside are rows, not boxes. */
+:root :is(.chatBotTooltipPopup, .chatBotMentionPopup, .chatEmojiPopup, .chatFilePickerPopup, .chatContextMenu) {
+  border: 1px solid var(--glass-edge); border-radius: 20px;
+  background: linear-gradient(180deg, var(--glass-shine), transparent 36%), var(--glass-strong);
+  -webkit-backdrop-filter: blur(26px) saturate(1.6); backdrop-filter: blur(26px) saturate(1.6);
+  box-shadow: inset 0 1px 0 var(--glass-shine), var(--shadow-lg);
+  animation: obsPopIn .36s var(--spring) both;
+}
+:root .chatContextMenu { border-radius: 16px; }
+:root .chatBotTooltipHeader::after { background: var(--glass-edge); }
+:root .chatBotTooltipCard { padding: 12px 2px 0; border: 0; border-top: 1px solid var(--glass-edge); border-radius: 0; background: none; box-shadow: none; }
+:root .chatBotTooltipHeader + .chatBotTooltipList .chatBotTooltipCard:first-child { padding-top: 2px; border-top: 0; }
+@keyframes obsPopIn { from { opacity: 0; scale: .94; translate: 0 6px; } }
+@media (prefers-reduced-motion: reduce) {
+  :root :is(.chatBotTooltipPopup, .chatBotMentionPopup, .chatEmojiPopup, .chatFilePickerPopup, .chatContextMenu) { animation: none; }
+  :root .fxTip { scale: 1; }
+}
 /* Tilt: cards marked data-fx-tilt lean toward the pointer (interaction.js). */
 [data-fx-tilt] { transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform .5s var(--ease-out), scale .34s var(--ease-spring), background-color .2s ease, box-shadow .3s ease, border-color .3s ease; }
 [data-fx-tilt].fxTilting { transition: transform .12s linear, scale .34s var(--ease-spring), background-color .2s ease, box-shadow .3s ease, border-color .3s ease; }

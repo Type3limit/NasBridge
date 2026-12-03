@@ -670,27 +670,114 @@ body:has(.overlay) .musicShell { z-index: 0; }
 .obsApp .chatDayDivider span, .obsApp .chatLoadHint { border-color: var(--glass-edge); background: var(--glass-soft); color: var(--text-soft); font-size: 12px; }
 .obsApp .chatMessageAvatar { border-radius: 50%; }
 
-/* Bubbles: others in clear glass, mine in amber glass, bots with a prism rim. */
-.obsApp .chatMessageCard {
-  gap: 4px; padding: 10px 16px 12px; border: 1px solid var(--glass-edge); border-radius: 22px 22px 22px 8px;
-  background: var(--surface-strong); box-shadow: inset 0 1px 0 var(--glass-shine);
+/* Bubbles: thick glass (Glass AI Button, Liquid Glass): a specular top edge,
+   depth pooling at the base, a soft lift. Others in clear glass, mine in amber
+   glass with a caustic glow, bots with a prism rim. */
+.obsApp .chatMessageRow .chatMessageCard {
+  gap: 4px; padding: 10px 16px 12px; border: 1px solid var(--glass-edge); border-radius: 6px 22px 22px 22px;
+  background: radial-gradient(140% 90% at 20% -12%, color-mix(in srgb, var(--text) 9%, transparent), transparent 60%), var(--surface-strong);
+  box-shadow: inset 0 1px 0 var(--glass-shine), inset 0 -14px 24px -20px rgba(0, 0, 0, .6), 0 14px 28px -22px rgba(0, 0, 0, .8);
 }
 .obsApp .chatMessageRow.mine .chatMessageCard {
-  border-color: color-mix(in srgb, var(--brand) 42%, transparent); border-radius: 22px 22px 8px 22px;
-  background: linear-gradient(150deg, color-mix(in srgb, var(--brand) 30%, transparent), color-mix(in srgb, var(--brand) 12%, transparent));
+  border-color: color-mix(in srgb, var(--brand) 46%, transparent); border-radius: 22px 6px 22px 22px;
+  background: radial-gradient(120% 90% at 88% -24%, rgba(255, 236, 204, .26), transparent 56%), linear-gradient(160deg, color-mix(in srgb, var(--brand) 34%, transparent), color-mix(in srgb, var(--brand) 13%, transparent) 72%);
+  box-shadow: inset 0 1px 0 rgba(255, 238, 210, .34), inset 0 -16px 26px -20px color-mix(in srgb, var(--brand) 60%, transparent), 0 16px 30px -22px color-mix(in srgb, var(--brand) 55%, transparent);
 }
-:root[data-theme="light"] .obsApp .chatMessageRow.mine .chatMessageCard { background: linear-gradient(150deg, color-mix(in srgb, var(--brand) 24%, #fff), color-mix(in srgb, var(--brand) 10%, #fff)); }
-.obsApp .chatMessageRow.bot .chatMessageCard { border-color: transparent; border-radius: 22px 22px 22px 8px; background: linear-gradient(160deg, color-mix(in srgb, var(--prism-c) 10%, transparent), color-mix(in srgb, var(--prism-m) 8%, transparent)), var(--surface-strong); }
+:root[data-theme="light"] .obsApp .chatMessageRow .chatMessageCard { box-shadow: inset 0 1px 0 #fff, inset 0 -14px 24px -20px rgba(40, 44, 80, .14), 0 12px 26px -20px rgba(40, 44, 80, .32); }
+:root[data-theme="light"] .obsApp .chatMessageRow.mine .chatMessageCard {
+  background: radial-gradient(120% 90% at 88% -24%, #fff, transparent 56%), linear-gradient(160deg, color-mix(in srgb, var(--brand) 26%, #fff), color-mix(in srgb, var(--brand) 11%, #fff) 72%);
+  box-shadow: inset 0 1px 0 #fff, inset 0 -16px 26px -20px color-mix(in srgb, var(--brand) 45%, transparent), 0 14px 26px -20px color-mix(in srgb, var(--brand) 50%, transparent);
+}
+.obsApp .chatMessageRow.bot .chatMessageCard { border-color: transparent; background: radial-gradient(140% 90% at 20% -12%, color-mix(in srgb, var(--text) 8%, transparent), transparent 60%), linear-gradient(160deg, color-mix(in srgb, var(--prism-c) 10%, transparent), color-mix(in srgb, var(--prism-m) 8%, transparent)), var(--surface-strong); }
 .obsApp .chatMessageRow.bot .chatMessageCard::before {
   content: ""; position: absolute; inset: -1px; padding: 1px; border-radius: inherit; pointer-events: none;
   background: linear-gradient(120deg, var(--prism-c), var(--prism-m) 55%, var(--brand));
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
 }
+/* Runs: one person's messages in a row stack into a column. The first keeps
+   the tail corner beside the avatar; the joins between them are tight. */
+.obsApp .chatMessageRow.compact { margin-top: -8px; }
+.obsApp .chatMessageRow.compact .chatMessageCard { border-top-left-radius: 10px; }
+.obsApp .chatMessageRow.joinNext .chatMessageCard { border-bottom-left-radius: 10px; }
+.obsApp .chatMessageRow.mine.compact .chatMessageCard { border-top-left-radius: 22px; border-top-right-radius: 10px; }
+.obsApp .chatMessageRow.mine.joinNext .chatMessageCard { border-bottom-left-radius: 22px; border-bottom-right-radius: 10px; }
+/* A few emoji alone: large, no bubble. */
+.obsApp .chatMessageRow.emojiOnly .chatMessageCard { padding: 4px 6px 0; border-color: transparent; background: none; box-shadow: none; }
+.obsApp .chatMessageRow.emojiOnly .chatMessageText { font-size: 42px; line-height: 1.15; }
+/* Arrivals (messages newer than the room opened with): a spring up from the
+   composer; mine also catch one prism sheen; lone emoji pop and send one aloft. */
+.obsApp .chatMessageRow.arrive .chatMessageCard { transform-origin: 0 100%; animation: chatArrive .6s var(--spring) both; }
+.obsApp .chatMessageRow.mine.arrive .chatMessageCard { transform-origin: 100% 100%; animation-name: chatArriveMine; }
+.obsApp .chatMessageRow.mine.arrive:not(.emojiOnly) .chatMessageCard::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(105deg, transparent 32%, color-mix(in srgb, var(--prism-c) 30%, transparent) 44%, rgba(255, 255, 255, .5) 50%, color-mix(in srgb, var(--prism-m) 30%, transparent) 56%, transparent 68%) 160% 0 / 260% 100% no-repeat;
+  animation: chatSheen .9s .12s ease-out both;
+}
+.obsApp .chatMessageRow.emojiOnly.arrive .chatMessageCard { animation-name: chatEmojiPop; }
+.obsApp .chatMessageRow.emojiOnly.arrive[data-float] { position: relative; }
+.obsApp .chatMessageRow.emojiOnly.arrive[data-float]::after {
+  content: attr(data-float); position: absolute; left: 62px; bottom: 6px; font-size: 34px; pointer-events: none;
+  animation: chatEmojiFloat 1.4s .15s ease-out both;
+}
+.obsApp .chatMessageRow.mine.emojiOnly.arrive[data-float]::after { left: auto; right: 62px; }
+@keyframes chatArrive { from { opacity: 0; transform: translateY(14px) scale(.96); } }
+@keyframes chatArriveMine { from { opacity: 0; transform: translateY(34px) scale(.92); } }
+@keyframes chatSheen { from { background-position: 160% 0; } to { background-position: -60% 0; } }
+@keyframes chatEmojiPop { 0% { opacity: 0; transform: scale(.4); } 55% { opacity: 1; transform: scale(1.14); } 100% { transform: none; } }
+@keyframes chatEmojiFloat { 0% { opacity: 0; transform: translateY(0) scale(.8); } 15% { opacity: 1; } 100% { opacity: 0; transform: translateY(-90px) scale(1.15) rotate(-8deg); } }
 .obsApp .chatMessageCard.selected { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
 .obsApp .chatMessageMetaMain .fui-Text { font: 600 13px var(--font-sans); color: var(--text); }
 .obsApp .chatMessageMetaMain .fui-Caption1 { font-size: 11.5px; color: var(--text-faint); }
 .obsApp .chatMessageText { font-size: 15px; line-height: 1.6; }
+
+/* A bot card is the bubble's content, not a box inside it; a job at work runs
+   its beam along the bubble's own edge. */
+.obsApp .chatMessageCard .chatDynamicCard { gap: 10px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.obsApp .chatMessageCard.fxBeam::after { inset: -1px; }
+.obsApp .chatMessageRow.bot .chatMessageCard:has(.chatDynamicCard:is(.status-failed, .status-cancelled))::before { background: var(--danger); }
+
+/* AI status: stage rings ("kept") beside the running stage, then the stages by name. */
+.agentStatus { display: grid; grid-template-columns: 64px minmax(0, 1fr); column-gap: 16px; align-items: center; margin-top: 4px; }
+.agentStatusGlyph { position: relative; grid-row: 1 / span 2; width: 64px; height: 64px; }
+.agentStatusGlyph::before {
+  content: ""; position: absolute; inset: 8px; border-radius: 50%;
+  background: conic-gradient(var(--prism-c), var(--prism-m), var(--brand), var(--prism-c)); filter: blur(12px); opacity: .34;
+  animation: agentHalo 9s linear infinite;
+}
+.agentStatusGlyph svg { position: relative; display: block; width: 100%; height: 100%; overflow: visible; }
+.agentRing path { fill: none; stroke-width: var(--sw); stroke-linecap: round; transition: stroke .4s ease, opacity .4s ease; }
+.agentRing.is-pending path { stroke: var(--glass-edge-strong); }
+.agentRing.is-skipped path { stroke: var(--glass-edge); }
+.agentRing.is-done path { stroke: color-mix(in srgb, var(--brand) 58%, transparent); }
+.agentRing.is-failed path { stroke: var(--danger); }
+.agentRing.is-active path { stroke: var(--brand); animation: agentSegment 1.6s ease-in-out infinite both; animation-delay: calc(var(--i) * 130ms); }
+.agentCore { fill: var(--brand); }
+.agentStatus.queued .agentCore { fill: var(--text-faint); }
+.agentStatus.queued .agentStatusGlyph svg { animation: agentBreathe 2.4s ease-in-out infinite; }
+.agentStatusHead { display: flex; align-items: baseline; gap: 10px; min-width: 0; align-self: end; }
+.agentStatusStage { font: 600 15px/1.3 var(--font-sans); color: var(--text); }
+.agentStatusRound { font-size: 12.5px; color: var(--text-soft); white-space: nowrap; }
+.agentStatusClock { margin-left: auto; font-size: 12.5px; color: var(--text-faint); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.agentStatusDetail {
+  display: -webkit-box; align-self: start; margin-top: 3px; overflow: hidden; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+  font-size: 13px; line-height: 1.5; color: var(--text-soft);
+}
+.agentStatusStages { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 2px; margin: 14px 0 0; padding: 0; list-style: none; }
+.agentStage { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: 999px; font-size: 12.5px; color: var(--text-faint); }
+.agentStage.is-done { color: var(--text-soft); }
+.agentStage:is(.is-done, .is-active)::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--brand); }
+.agentStage.is-active { background: color-mix(in srgb, var(--brand) 16%, transparent); font-weight: 600; color: var(--text); }
+.agentStage.is-active::before { box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 28%, transparent); }
+.agentStage.is-skipped { text-decoration: line-through; text-decoration-color: var(--glass-edge-strong); }
+.agentStage.is-failed { color: var(--danger); }
+@keyframes agentSegment { 0%, 100% { opacity: .25; } 45% { opacity: 1; } }
+@keyframes agentHalo { to { transform: rotate(1turn); } }
+@keyframes agentBreathe { 50% { opacity: .5; } }
+@media (prefers-reduced-motion: reduce) {
+  .agentRing.is-active path { animation: none; opacity: .9; }
+  .agentStatusGlyph::before, .agentStatus.queued .agentStatusGlyph svg { animation: none; }
+}
 
 /* Side panel: plain readouts, the room's orb at the foot. */
 .obsApp .chatSignalPanel { gap: 0; padding: 26px 24px 20px; border-left: 1px solid var(--glass-edge); background: transparent; }
@@ -705,26 +792,72 @@ body:has(.overlay) .musicShell { z-index: 0; }
 .obsApp .chatSignalArtwork { display: grid; place-items: center; height: auto; min-height: 0; margin-top: auto; padding: 18px 0 0; }
 .obsApp .chatSignalArtwork .obsOrb { --orb: 92px; }
 
-/* Composer: text and tools share one capsule; send sits at the far right. */
+/* Composer: one liquid-glass capsule (Glass AI Button, Search to Siri). Focus
+   sends one prism sweep round its edge; the send orb lights up once there is
+   something to send. */
 .obsApp .chatComposerBar { padding: 6px 32px 24px; border-top: 0; background: transparent; }
 .obsApp .chatComposerPanel {
-  gap: 0; border: 1px solid var(--glass-edge-strong); border-radius: 26px; background: var(--surface-strong);
-  box-shadow: inset 0 1px 0 var(--glass-shine), 0 18px 40px -26px rgba(0, 0, 0, .8); transition: border-color .2s ease, box-shadow .2s ease;
+  position: relative; gap: 0; border: 1px solid var(--glass-edge-strong); border-radius: 28px;
+  background: radial-gradient(120% 140% at 50% -40%, color-mix(in srgb, var(--text) 8%, transparent), transparent 60%), var(--surface-strong);
+  box-shadow: inset 0 1px 0 var(--glass-shine), inset 0 -18px 30px -26px rgba(0, 0, 0, .7), 0 22px 44px -28px rgba(0, 0, 0, .85);
+  transition: border-color .25s ease, box-shadow .25s ease;
 }
-.obsApp .chatComposerPanel:focus-within { border-color: color-mix(in srgb, var(--brand) 55%, transparent); box-shadow: inset 0 1px 0 var(--glass-shine), 0 0 0 4px color-mix(in srgb, var(--brand) 14%, transparent), 0 18px 40px -26px rgba(0, 0, 0, .8); }
+.obsApp .chatComposerPanel:focus-within {
+  border-color: color-mix(in srgb, var(--brand) 50%, transparent);
+  box-shadow: inset 0 1px 0 var(--glass-shine), inset 0 -18px 30px -26px rgba(0, 0, 0, .7), 0 0 0 4px color-mix(in srgb, var(--brand) 12%, transparent), 0 22px 44px -28px rgba(0, 0, 0, .85);
+}
+:root[data-theme="light"] .obsApp .chatComposerPanel { box-shadow: inset 0 1px 0 #fff, 0 18px 40px -28px rgba(40, 44, 80, .4); }
+:root[data-theme="light"] .obsApp .chatComposerPanel:focus-within { box-shadow: inset 0 1px 0 #fff, 0 0 0 4px color-mix(in srgb, var(--brand) 16%, transparent), 0 18px 40px -28px rgba(40, 44, 80, .4); }
+.obsApp .chatComposerPanel::after {
+  content: ""; position: absolute; inset: -1px; padding: 1.5px; border-radius: inherit; pointer-events: none; opacity: 0;
+  background: conic-gradient(from var(--fx-sweep), transparent 0 58%, var(--prism-c) 72%, var(--prism-m) 85%, var(--brand) 95%, transparent);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+.obsApp .chatComposerPanel:focus-within::after { animation: composerSweep 1.2s ease-out both; }
+@keyframes composerSweep { 0% { opacity: 0; --fx-sweep: -60deg; } 15%, 70% { opacity: 1; } 100% { opacity: 0; --fx-sweep: 300deg; } }
 .obsApp .chatComposerBar.dragActive .chatComposerPanel { border-style: dashed; border-color: var(--prism-c); }
-.obsApp .chatComposerInputWrap, .obsApp .chatComposerInputWrap:focus-within { border: 0; border-radius: 26px 26px 0 0; background: transparent; box-shadow: none; }
-.obsApp .chatComposerInput { min-height: 58px; padding: 16px 20px 4px; border-radius: 26px 26px 0 0; background: transparent; font: 15px/1.55 var(--font-sans); }
+.obsApp .chatComposerInputWrap, .obsApp .chatComposerInputWrap:focus-within { border: 0; border-radius: 28px 28px 0 0; background: transparent; box-shadow: none; }
+.obsApp .chatComposerInput { min-height: 58px; padding: 16px 22px 4px; border-radius: 28px 28px 0 0; background: transparent; font: 15px/1.55 var(--font-sans); }
 .obsApp .chatComposerInput::placeholder { color: var(--text-faint); }
 .obsApp .chatComposerInput:focus-visible { outline: none; }
 .obsApp .chatComposerPanelActions { display: flex; align-items: center; justify-content: flex-start; flex-wrap: wrap; gap: 6px; padding: 4px 10px 10px 12px; }
 .obsApp .chatComposerPanelActions .chatComposerIconButton { width: 36px; min-width: 36px; height: 36px; border: 1px solid transparent; border-radius: 50%; background: transparent; color: var(--text-soft); }
 .obsApp .chatComposerPanelActions .chatComposerIconButton:hover:not(:disabled) { background: var(--glass-hover); color: var(--text); }
-.obsApp .chatComposerPanelActions .chatComposerIconButton.send { width: 40px; min-width: 40px; height: 40px; margin-left: auto; background: var(--accent-solid); color: var(--on-accent); box-shadow: 0 8px 20px -8px color-mix(in srgb, var(--accent-solid) 80%, transparent);  clip-path: none;}
-.obsApp .chatComposerPanelActions .chatComposerIconButton.send:hover:not(:disabled) { background: var(--accent-solid); color: var(--on-accent); scale: 1.06; }
-.obsApp .chatComposerPanelActions .chatComposerIconButton.send:disabled { background: var(--glass-soft); color: var(--text-faint); box-shadow: none; }
+.obsApp .chatComposerPanelActions .chatComposerIconButton.send {
+  width: 42px; min-width: 42px; height: 42px; margin-left: auto; border-color: var(--glass-edge-strong); clip-path: none;
+  background: radial-gradient(circle at 50% 26%, color-mix(in srgb, var(--text) 14%, transparent), transparent 62%), var(--glass-soft);
+  color: var(--text-faint); box-shadow: inset 0 1px 0 var(--glass-shine);
+  transition: color .3s ease, box-shadow .3s ease, border-color .3s ease, scale .35s var(--spring);
+}
+.obsApp .chatComposerPanelActions .chatComposerIconButton.send.ready {
+  border-color: transparent; color: var(--on-accent);
+  background: radial-gradient(circle at 50% 20%, rgba(255, 246, 228, .8), transparent 46%), radial-gradient(circle at 50% 125%, color-mix(in srgb, var(--prism-m) 60%, transparent), transparent 62%), var(--accent-solid);
+  box-shadow: inset 0 -3px 7px rgba(120, 58, 0, .35), 0 0 0 1px color-mix(in srgb, var(--brand) 55%, transparent), 0 10px 24px -8px color-mix(in srgb, var(--accent-solid) 85%, transparent);
+  animation: sendReady .5s var(--spring) both;
+}
+.obsApp .chatComposerPanelActions .chatComposerIconButton.send.ready:hover:not(:disabled) { color: var(--on-accent); scale: 1.07; }
+.obsApp .chatComposerPanelActions .chatComposerIconButton.send:disabled { opacity: .55; }
+@keyframes sendReady { from { scale: .82; } }
 .obsApp .chatComposerPanelActions .chatComposerBotButton { height: 36px; border: 1px solid var(--glass-edge); border-radius: 999px; background: transparent; }
 .obsApp .chatComposerPanelActions .chatComposerBotButton:hover:not(:disabled), .obsApp .chatComposerPanelActions .chatComposerBotButton.active { background: var(--glass-hover); }
+
+/* Message actions: a small dark island beside the bubble's top corner
+   (Framer floating toolbar), the same in both themes. */
+.obsApp .chatMessageActions {
+  top: 0; flex-direction: row; gap: 2px; padding: 3px; border: 1px solid rgba(255, 255, 255, .1); border-radius: 999px;
+  background: rgba(12, 13, 19, .94); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 12px 26px -12px rgba(0, 0, 0, .7);
+  transform: translateY(6px) scale(.9); transition: opacity .16s ease, transform .34s var(--spring);
+}
+.obsApp .chatMessageActions.side-right { right: auto; left: calc(100% + 8px); transform-origin: 0 50%; }
+.obsApp .chatMessageActions.side-left { left: auto; right: calc(100% + 8px); transform-origin: 100% 50%; }
+.obsApp .chatMessageRow:is(:hover, :focus-within) .chatMessageActions { transform: none; }
+.obsApp .chatMessageActions .chatMessageActionButton { width: 30px; min-width: 30px; height: 30px; border-radius: 50%; background: transparent; color: rgba(244, 242, 238, .72); }
+.obsApp .chatMessageActions .chatMessageActionButton:hover { background: rgba(255, 255, 255, .14); color: #fff; transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  .obsApp .chatMessageRow.arrive .chatMessageCard, .obsApp .chatMessageRow.arrive .chatMessageCard::after, .obsApp .chatComposerPanel:focus-within::after, .obsApp .chatComposerPanelActions .chatComposerIconButton.send.ready { animation: none; }
+  .obsApp .chatMessageRow.emojiOnly.arrive[data-float]::after { display: none; }
+}
 .obsApp .chatComposerToolbar:empty { display: none; }
 
 /* ---------- 4e. Terminals ---------- */

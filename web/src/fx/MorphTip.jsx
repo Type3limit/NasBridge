@@ -7,6 +7,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
  * rail). Moving from one target to the next, the same tip glides over and
  * resizes to the new content instead of vanishing and reappearing.
  * Mouse and keyboard focus only; touch screens keep their own behaviour.
+ * Styled as a dynamic island: it springs open from a pill, and on a glide it
+ * stretches along the way and settles on arrival.
  */
 const GAP = 10;
 
@@ -30,6 +32,8 @@ export default function MorphTip() {
   // targets glide.
   const [jump, setJump] = useState(true);
   const bodyRef = useRef(null);
+  const tipRef = useRef(null);
+  const boxRef = useRef(null);
 
   useEffect(() => {
     if (!window.matchMedia?.("(hover: hover) and (pointer: fine)").matches) return undefined;
@@ -108,14 +112,22 @@ export default function MorphTip() {
     }
     x = Math.min(window.innerWidth - w - 8, Math.max(8, x));
     y = Math.min(window.innerHeight - h - 8, Math.max(8, y));
+    const from = boxRef.current;
+    boxRef.current = { x, y };
     setBox({ x, y, w, h });
+    // A glide (not an appearance): stretch along the direction of travel.
+    if (!jump && from && tipRef.current?.animate && !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+      const along = Math.abs(y - from.y) > Math.abs(x - from.x) ? ".92 1.08" : "1.07 .9";
+      tipRef.current.animate([{ scale: "1 1" }, { scale: along, offset: 0.35 }, { scale: "1 1" }], { duration: 440, easing: "ease-out" });
+    }
     const frame = requestAnimationFrame(() => setJump(false));
     return () => cancelAnimationFrame(frame);
-  }, [tip]);
+  }, [tip]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!tip) return null;
   return (
     <div
+      ref={tipRef}
       className={`fxTip${visible ? " on" : ""}${jump ? " jump" : ""}`}
       style={{ transform: `translate3d(${box.x}px, ${box.y}px, 0)`, width: box.w, height: box.h }}
       aria-hidden="true"

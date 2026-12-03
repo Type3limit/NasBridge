@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Badge, Button, Caption1, Spinner, Subtitle1, Text } from "@fluentui/react-components";
 import { ArrowClockwiseRegular, ArrowUploadRegular, CopyRegular, DismissRegular, DocumentRegular, FolderOpenRegular, ImageRegular, MusicNote2Regular, SendRegular, VideoRegular } from "@fluentui/react-icons";
@@ -10,9 +10,8 @@ import { InlineVideoPlayer } from "./VideoViewportSurface";
 import { apiRequest, toWsUrl } from "../api";
 import { EquipmentVisual } from "../ui/OperationsDisplay";
 import { AiOrb } from "../fx/Glyphs";
+import { AgentStatus } from "./AgentStatus";
 import { buildAttachmentFileIndex, resolveAttachmentNode } from "./chatAttachments.js";
-
-const AiStarMapCard = lazy(() => import("./AiStarMapCard").then(module => ({ default: module.AiStarMapCard })));
 
 const CHAT_ROOM_DIR_NAME = ".nas-chat-room";
 const CHAT_HISTORY_PREFIX = `${CHAT_ROOM_DIR_NAME}/history`;
@@ -854,6 +853,18 @@ function canLoadOlder(dayKey) {
   return diffDays < CHAT_HISTORY_LOOKBACK_DAYS;
 }
 
+// A message of nothing but a few emoji is shown large, without a bubble.
+const EMOJI_ONLY = /^(?:\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier}|\u200D\p{Extended_Pictographic})*\s*){1,6}$/u;
+function isEmojiOnly(text) {
+  const value = String(text || "").trim();
+  return Boolean(value) && EMOJI_ONLY.test(value);
+}
+
+// A bot job still at work: its bubble carries the running beam.
+function isActiveStatusCard(message) {
+  return message?.card?.type === "bot-status" && ["queued", "running", "info"].includes(String(message.card.status || ""));
+}
+
 function shouldCompactMessage(previous, current) {
   if (!previous || !current) {
     return false;
@@ -1178,6 +1189,9 @@ export default function ChatRoom({
   const [activeBotMentionIndex, setActiveBotMentionIndex] = useState(0);
   const [dismissedBotMentionKey, setDismissedBotMentionKey] = useState("");
   const [statusClock, setStatusClock] = useState(() => Date.now());
+  // Messages newer than the newest one the room opened with arrive with a
+  // little motion; history and older pages never do.
+  const arrivalCutoffRef = useRef(null);
   const [filePickerOpen, setFilePickerOpen] = useState(false);
   const [filePickerQuery, setFilePickerQuery] = useState("");
   const [filePickerStyle, setFilePickerStyle] = useState({});
@@ -1257,6 +1271,12 @@ export default function ChatRoom({
   useEffect(() => {
     queuedFilesRef.current = queuedFiles;
   }, [queuedFiles]);
+
+  useEffect(() => {
+    if (arrivalCutoffRef.current === null && messages.length) {
+      arrivalCutoffRef.current = Date.parse(messages[messages.length - 1].createdAt) || 0;
+    }
+  }, [messages]);
 
   useEffect(() => {
     if (!hasActiveBotStatusCard) {
@@ -2275,8 +2295,7 @@ export default function ChatRoom({
     const cardStatus = String(message.card.status || "");
     const isAiChatStatusCard = message.card.type === "bot-status"
       && String(message?.bot?.botId || "").trim() === "ai.chat";
-    const isActiveBotStatusCard = message.card.type === "bot-status"
-      && ["queued", "running", "info"].includes(cardStatus);
+    const isActiveBotStatusCard = isActiveStatusCard(message);
     const elapsedText = isActiveBotStatusCard
       ? `${cardStatus === "queued" ? "已等待" : "已耗时"} ${formatElapsedTime(message.createdAt, statusClock)}`
       : "";
@@ -2290,24 +2309,27 @@ export default function ChatRoom({
     if (isAiChatStatusCard && String(message?.bot?.jobId || "").trim() && !cardActions.some((action) => action?.type === "open-bot-log")) {
       cardActions.push({ type: "open-bot-log", label: "查看日志" });
     }
-    const showStarMap = isAiChatStatusCard
+    const showAgentStatus = isAiChatStatusCard
       && message.card.graphState
       && typeof message.card.graphState === "object"
       && ["queued", "running"].includes(cardStatus);
     const modelChoices = Array.isArray(message.card.modelChoices) ? message.card.modelChoices : [];
     const modelChoiceGroups = groupModelChoicesByProvider(modelChoices);
     return (
-      <div className={`chatDynamicCard status-${cardStatus || "info"}${isActiveBotStatusCard ? " fxBeam" : ""}`}>
+      <div className={`chatDynamicCard status-${cardStatus || "info"}`}>
         {message.card.imageUrl ? <img className={`chatDynamicCardCover fit-${String(message.card.imageFit || "cover")}`} src={message.card.imageUrl} alt={message.card.imageAlt || message.card.title || "封面"} referrerPolicy="no-referrer" /> : null}
         <div className="chatDynamicCardHeader">
           <div className="chatDynamicCardTitleBlock">
-            <div className="chatDynamicCardTitleRow">
-              {isAiChatStatusCard && !showStarMap
-                ? <AiOrb size={30} state={cardStatus === "queued" ? "listening" : cardStatus === "running" ? "thinking" : ["failed", "cancelled"].includes(cardStatus) ? "error" : "idle"} />
-                : <span className={`chatDynamicStatusDot status-${cardStatus || "info"}`} aria-hidden="true" />}
-              <Text>{message.card.title || message.author.displayName}</Text>
-            </div>
-            {message.card.subtitle ? <Caption1>{message.card.subtitle}</Caption1> : null}
+            {/* The AI status names the job and its stage itself. */}
+            {showAgentStatus ? null : (
+              <div className="chatDynamicCardTitleRow">
+                {isAiChatStatusCard
+                  ? <AiOrb size={30} state={cardStatus === "queued" ? "listening" : cardStatus === "running" ? "thinking" : ["failed", "cancelled"].includes(cardStatus) ? "error" : "idle"} />
+                  : <span className={`chatDynamicStatusDot status-${cardStatus || "info"}`} aria-hidden="true" />}
+                <Text>{message.card.title || message.author.displayName}</Text>
+              </div>
+            )}
+            {message.card.subtitle && !showAgentStatus ? <Caption1>{message.card.subtitle}</Caption1> : null}
             {message.card.badges?.length ? (
               <div className="chatDynamicCardBadges">
                 {message.card.badges.map((badge, index) => (
@@ -2363,12 +2385,12 @@ export default function ChatRoom({
                 </div>
               </div>
             ) : null}
-            {showStarMap
-              ? <Suspense fallback={<Caption1>{elapsedText}</Caption1>}><AiStarMapCard graphState={message.card.graphState} elapsedText={elapsedText} subtitle={message.card.subtitle} detailBody={cardBody} /></Suspense>
+            {showAgentStatus
+              ? <AgentStatus graphState={message.card.graphState} status={cardStatus} elapsedText={elapsedText} detailBody={cardBody} />
               : cardBody ? <MarkdownBlock className="chatMarkdownBlock chatDynamicMarkdown" text={cardBody} /> : null}
           </div>
         </div>
-        {isActiveBotStatusCard && !showStarMap ? (
+        {isActiveBotStatusCard && !showAgentStatus ? (
           <div className="chatDynamicMetaRow">
             <Caption1>{elapsedText}</Caption1>
             {typeof message.card.progress === "number" && !isAiChatStatusCard ? <Caption1>{Math.round(message.card.progress)}%</Caption1> : null}
@@ -3331,15 +3353,19 @@ export default function ChatRoom({
                   {hasOlderHistory ? <Button appearance="secondary" size="small" onClick={() => loadOlderHistory().catch(() => {})}>尝试加载更早消息</Button> : null}
                 </div>
               ) : null}
-              {renderedItems.map((item) => {
+              {renderedItems.map((item, index) => {
                 if (item.type === "day") {
                   return <div key={item.id} className="chatDayDivider"><span>{describeDay(item.dayKey)}</span></div>;
                 }
                 const message = item.message;
                 const mine = message.author.id === currentUser?.id;
                 const selected = selectedMessageIdSet.has(message.id);
+                // Runs: the next message continues this one's run.
+                const joinNext = renderedItems[index + 1]?.compact === true;
+                const emojiOnly = !message.card && !message.attachments.length && isEmojiOnly(message.text);
+                const arrived = arrivalCutoffRef.current !== null && (Date.parse(message.createdAt) || 0) > arrivalCutoffRef.current;
                 return (
-                  <div key={item.id} className={`chatMessageRow${mine ? " mine" : ""}${item.compact ? " compact" : ""}${message.bot?.botId ? " bot" : ""}`} onContextMenu={(event) => openMessageContextMenu(event, message)}>
+                  <div key={item.id} className={`chatMessageRow${mine ? " mine" : ""}${item.compact ? " compact" : ""}${joinNext ? " joinNext" : ""}${message.bot?.botId ? " bot" : ""}${emojiOnly ? " emojiOnly" : ""}${arrived ? " arrive" : ""}`} data-float={emojiOnly && arrived ? Array.from(message.text.trim())[0] : undefined} onContextMenu={(event) => openMessageContextMenu(event, message)}>
                     {selectionMode ? (
                       <div className="chatMessageSelectLane">
                         <button type="button" className={`chatMessageSelectToggle${selected ? " selected" : ""}`} aria-pressed={selected} onClick={() => toggleMessageSelection(message.id)}>
@@ -3360,7 +3386,7 @@ export default function ChatRoom({
                         />
                       )}
                     </div>
-                    <div className={`chatMessageCard${selected ? " selected" : ""}${message.card ? " dynamic" : ""}`}>
+                    <div className={`chatMessageCard${selected ? " selected" : ""}${message.card ? " dynamic" : ""}${isActiveStatusCard(message) ? " fxBeam" : ""}`}>
                       <div className={`chatMessageActions ${mine ? "side-left" : "side-right"}`} onClick={(event) => event.stopPropagation()}>
                         {renderMessageActions(message)}
                       </div>
@@ -3586,7 +3612,7 @@ export default function ChatRoom({
                   />
                 </div>
                 <Button className="chatComposerIconButton" appearance="secondary" size="small" icon={<ArrowUploadRegular />} aria-label="添加媒体" title="添加媒体" onClick={() => fileInputRef.current?.click()} disabled={!hostClientId || sending} />
-                <Button className="chatComposerIconButton send" appearance="primary" size="small" icon={<SendRegular />} aria-label={sending ? "发送中" : "发送消息"} title={sending ? "发送中" : "发送消息"} onClick={handleSend} disabled={!authToken || sending} />
+                <Button className={`chatComposerIconButton send${draft.trim() || queuedFiles.length ? " ready" : ""}`} appearance="primary" size="small" icon={<SendRegular />} aria-label={sending ? "发送中" : "发送消息"} title={sending ? "发送中" : "发送消息"} onClick={handleSend} disabled={!authToken || sending} />
               </div>
 
               <div className="chatComposerToolbar compact">
