@@ -267,12 +267,13 @@ body:has(.overlay) .musicShell { z-index: 0; }
 .obsAction:hover { background-color: var(--glass-hover); border-color: var(--stroke-strong); }
 .obsAction.primary { border-color: transparent; background-color: var(--accent-solid); color: var(--on-accent); box-shadow: 0 10px 28px -6px color-mix(in srgb, var(--accent-solid) 60%, transparent); }
 .obsAction.primary:hover { background-color: var(--accent-strong, #ff9a1f); border-color: transparent; }
+/* The readouts are the stage's foot, flush with its edges, not a box inside it. */
 .obsReadouts {
-  position: absolute; left: 14px; right: 14px; bottom: 14px; z-index: 2; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
-  margin: 0; padding: 18px 0 16px; border-radius: 22px;
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0; padding: 20px 0 18px; border-radius: 0 0 var(--radius-xl) var(--radius-xl);
   background: linear-gradient(180deg, var(--glass-shine), transparent 70%), var(--glass);
   -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4);
-  border: 1px solid var(--glass-edge); box-shadow: inset 0 1px 0 var(--glass-shine);
+  border: 0; border-top: 1px solid var(--glass-edge);
 }
 .obsReadouts > div { display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: 6px; min-width: 0; padding: 0 30px; border-left: 1px solid var(--stroke); }
 .obsReadouts > div:first-child { border-left: 0; }
@@ -412,6 +413,13 @@ body:has(.overlay) .musicShell { z-index: 0; }
 .obsSegmentItem.active { background: var(--accent-solid); color: var(--on-accent); box-shadow: 0 6px 16px -6px color-mix(in srgb, var(--accent-solid) 70%, transparent); }
 .obsApp .filterPanelShell { margin: 0 32px 8px; border: 1px solid var(--glass-edge); border-radius: 20px; background: var(--surface); box-shadow: none; }
 .obsApp .filterPanelShell::before { display: none; }
+/* The tray is the one frame: each field is a label over its control, not a box of its own. */
+.obsApp .filterPanelShell .filterWorkbench { gap: 14px 16px; padding: 16px 18px 12px; }
+.obsApp .filterPanelShell .filterControl { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.obsApp .filterPanelShell .filterControl .fui-Field__label { padding: 0 2px 6px; font: 600 12.5px var(--font-sans); color: var(--text-soft); }
+.obsApp .filterPanelShell :is(.fui-Input, .fui-Dropdown) { width: 100%; min-width: 0; }
+.obsApp .filterPanelShell .filterMetaBlock { gap: 8px; }
+.obsApp .filterPanelShell .filterMetaBlock .iconActionButton { width: 32px; min-width: 32px; height: 32px; }
 
 /* Cards: tinted glass that leans toward the pointer, with a holographic sheen following it. */
 .obsApp .fileGrid { grid-template-columns: repeat(auto-fill, minmax(224px, 1fr)); gap: 18px; padding: 8px 32px 32px; }
@@ -539,7 +547,9 @@ body:has(.overlay) .musicShell { z-index: 0; }
 .obsTransferCopy h3 { margin: 0; font: 650 28px/1.2 var(--font-sans); letter-spacing: -.01em; color: var(--text); }
 .obsTransferCopy p { margin: 8px 0 0; font-size: 14px; color: var(--text-soft); }
 .obsTransferStats { position: relative; display: flex; gap: 10px; margin: 0; }
-.obsTransferStats > div { display: flex; flex-direction: column-reverse; align-items: center; gap: 4px; min-width: 104px; padding: 12px 18px; border: 1px solid var(--glass-edge); border-radius: 18px; background: var(--glass-soft); }
+/* Readouts inside a panel are plain figures split by hairlines, not boxes. */
+.obsTransferStats > div { display: flex; flex-direction: column-reverse; align-items: center; gap: 4px; min-width: 96px; padding: 4px 18px; border: 0; border-left: 1px solid var(--glass-edge); border-radius: 0; background: none; }
+.obsTransferStats > div:first-child { border-left: 0; }
 .obsTransferStats dt { font-size: 12.5px; color: var(--text-soft); }
 .obsTransferStats dd { margin: 0; font-size: 46px; line-height: 1; color: var(--text); }
 
@@ -624,11 +634,14 @@ body:has(.overlay) .musicShell { z-index: 0; }
 
 /* Sync groups (admin): the same glass vocabulary as the rows around it. */
 .obsApp .syncGroupsPanel, .obsApp .syncGroupsCard { border: 1px solid var(--glass-edge); border-radius: 22px; background: var(--surface); color: var(--text); }
-.obsApp .syncGroupsPanel { margin: 8px 0 0; padding: 24px 26px; }
+/* Sync groups are a section of the page, under a hairline; each group card is the box. */
+.obsApp .syncGroupsPanel { margin: 8px 0 0; padding: 24px 0 0; border: 0; border-top: 1px solid var(--glass-edge); border-radius: 0; background: none; box-shadow: none; }
 .obsApp .syncGroupsCard { border-radius: 18px; }
 .obsApp .syncGroupsPanel h2 { font: 650 20px var(--font-sans); }
 .obsApp .syncGroupsPanel h3 { font: 650 16px var(--font-sans); }
-.obsApp .syncGroupsForm, .obsApp .syncGroupsFeedback { border: 1px solid var(--glass-edge); border-radius: 18px; background: var(--surface-muted); }
+/* The form and its feedback sit in the section unboxed. */
+.obsApp .syncGroupsForm, .obsApp .syncGroupsFeedback { padding-inline: 0; border: 0; border-radius: 0; background: none; }
+.obsApp .syncGroupsForm { padding-top: 16px; border-top: 1px solid var(--glass-edge); }
 .obsApp .syncGroupsPanel input:not([type="checkbox"]), .obsApp .syncGroupsPanel select { height: 38px; padding: 0 14px; border: 1px solid var(--glass-edge-strong); border-radius: 12px; background: var(--glass-soft); color: var(--text); }
 .obsApp .syncGroupsMember { border: 1px solid var(--glass-edge); border-radius: 14px; background: var(--glass-soft); }
 .obsApp .syncGroupsPanel input[type="checkbox"] { accent-color: var(--brand); }
@@ -734,7 +747,8 @@ body:has(.overlay) .musicShell { z-index: 0; }
 .obsApp .fxCoreReadout > strong { gap: 10px; font: 400 92px/.9 var(--font-serif); letter-spacing: -.02em; color: var(--text); }
 .obsApp .fxCoreReadout > strong small { font: 400 34px var(--font-serif); color: var(--text-faint); }
 .obsApp .fxCoreReadout dl { gap: 10px; }
-.obsApp .fxCoreReadout dl > div { flex-direction: column-reverse; align-items: flex-start; gap: 2px; min-width: 92px; padding: 10px 16px; border: 1px solid var(--glass-edge); border-radius: 16px; background: var(--glass-soft); }
+.obsApp .fxCoreReadout dl > div { flex-direction: column-reverse; align-items: flex-start; gap: 2px; min-width: 76px; padding: 2px 18px; border: 0; border-left: 1px solid var(--glass-edge); border-radius: 0; background: none; }
+.obsApp .fxCoreReadout dl > div:first-child { padding-left: 0; border-left: 0; }
 .obsApp .fxCoreReadout dt { font: 12.5px var(--font-sans); letter-spacing: 0; color: var(--text-soft); }
 .obsApp .fxCoreReadout dd { font: 400 26px/1.1 var(--font-serif); color: var(--text); }
 .obsApp .fxCoreReadout p { font-size: 13px; color: var(--text-faint); }
@@ -825,7 +839,13 @@ body:has(.overlay) .musicShell { z-index: 0; }
 :is(.obsApp, .lrAnimeContent) .fxHallNav button { width: 34px; height: 34px; border-color: var(--glass-edge-strong); border-radius: 50%; background: var(--glass-soft); color: var(--text); }
 :is(.obsApp, .lrAnimeContent) .fxHallInfo { border: 1px solid var(--glass-edge); border-radius: 24px; background: linear-gradient(180deg, var(--glass-shine), transparent 40%), var(--surface); }
 :is(.obsApp, .lrAnimeContent) .fxHallInfo h3 { font: 650 26px/1.25 var(--font-sans); }
-:is(.obsApp, .lrAnimeContent) .fxHallInfo dl > div { border: 1px solid var(--glass-edge); border-radius: 14px; background: var(--glass-soft); }
+:is(.obsApp, .lrAnimeContent) .fxHallInfo dl { gap: 0; padding: 12px 0; border-block: 1px solid var(--glass-edge); }
+:is(.obsApp, .lrAnimeContent) .fxHallInfo dl > div { padding: 0 14px; border: 0; border-left: 1px solid var(--glass-edge); border-radius: 0; background: none; }
+:is(.obsApp, .lrAnimeContent) .fxHallInfo dl > div:first-child { padding-left: 0; border-left: 0; }
+@media (max-width: 760px) {
+  :is(.obsApp, .lrAnimeContent) .fxHallInfo dl { row-gap: 12px; }
+  :is(.obsApp, .lrAnimeContent) .fxHallInfo dl > div:nth-child(odd) { padding-left: 0; border-left: 0; }
+}
 :is(.obsApp, .lrAnimeContent) .fxHallInfo dt { font: 12px var(--font-sans); letter-spacing: 0; color: var(--text-faint); }
 :is(.obsApp, .lrAnimeContent) .fxHallInfo dd { font: 400 22px/1.15 var(--font-serif); }
 :is(.obsApp, .lrAnimeContent) .fxHallTags li { border-color: var(--glass-edge-strong); border-radius: 999px; }
@@ -888,7 +908,7 @@ body:has(.overlay) .musicShell { z-index: 0; }
 :root .musicDeckTab:hover:not(.active) { background: var(--glass-hover); color: var(--text); }
 :root .musicDeckTab.active { background: var(--accent-solid); color: var(--on-accent); }
 :root .musicDeckPane { padding: 14px 16px 18px; }
-:root .musicDeckSearchInput { border-radius: 999px !important; }
+:root .musicDeckSearchInput { padding-inline: 16px 12px; border-radius: 999px !important; }
 :root .musicDeckPrimary { height: 34px; padding: 0 16px; border-radius: 999px; color: var(--on-accent); font: 600 13px var(--font-sans); }
 :root .musicDeckRow { border: 1px solid var(--glass-edge); border-radius: 16px; background: var(--surface); }
 :root .musicDeckRow.mine { border-left-width: 1px; box-shadow: inset 3px 0 0 var(--brand); }
@@ -913,7 +933,9 @@ body:has(.overlay) .musicShell { z-index: 0; }
 }
 .obsApp .tacFunBoard::before { content: none; display: none; }
 .obsApp .tacFunBoard :is(.tacFunKeyBtn, .tacFunPrimaryBtn, .tacFunChip, .tacFunTagChip, .tacFunLinkBtn, .tacFunTab, .tacFunMetricPill, .tacFunTallExpandBtn, .tacFunDismiss) { border-radius: 999px; clip-path: none; letter-spacing: 0; }
-.obsApp .tacFunBoard :is(.tacFunCard, .tacFunRecentCard, .tacFunEmptyBox, .tacFunExplain) { border-radius: 20px; border-color: var(--glass-edge); background: var(--glass-soft); }
+.obsApp .tacFunBoard :is(.tacFunCard, .tacFunRecentCard, .tacFunExplain) { border-radius: 20px; border-color: var(--glass-edge); background: var(--glass-soft); }
+/* The empty state is a message in the board, not a box inside it. */
+.obsApp .tacFunBoard .tacFunEmptyBox { border: 0; border-radius: 0; background: none; box-shadow: none; }
 .obsApp .tacFunBoard :is(.tacFunCard, .tacFunRecentCard):hover { border-color: var(--glass-edge-strong); }
 .obsApp .tacFunBoard :is(.tacFunTile, .tacFunRecentThumb, .tacFunEmbed, .tacFunMediaGrid img) { border-radius: 14px; overflow: hidden; }
 .obsApp .tacFunBoard .tacFunTab { border: 1px solid transparent; }
@@ -1033,7 +1055,7 @@ body:has(.overlay) .musicShell { z-index: 0; }
 .obsApp .tacMobile .obsHomeTerrain.fxTerrain { position: relative; inset: auto; order: 1; flex: 0 0 auto; height: 230px; overflow: hidden; }
 /* Narrower pins, so neighbouring node names do not overlap on a phone-width terrain. */
 .obsApp .tacMobile .fxTerrain .fxPin .fxPinLabel { padding: 4px 8px; font-size: 11px; }
-.obsApp .tacMobile .obsReadouts { position: relative; left: auto; right: auto; bottom: auto; order: 2; margin: 0 10px 10px; padding: 16px 0 14px; }
+.obsApp .tacMobile .obsReadouts { position: relative; left: auto; right: auto; bottom: auto; order: 2; margin: 0; padding: 16px 0 14px; border-radius: 0 0 26px 26px; }
 .obsApp .tacMobile .obsReadouts > div { padding: 0 18px; }
 .obsApp .tacMobile .obsReadouts dd { font-size: 38px; }
 

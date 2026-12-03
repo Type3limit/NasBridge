@@ -98,6 +98,10 @@ body, #root { background: transparent !important; }
 /* Pointer light: fx/interaction.js writes --mx/--my on hover. */
 :root { --sheen: rgba(255, 255, 255, .16); }
 :root[data-theme="light"] { --sheen: rgba(255, 255, 255, .95); }
+/* Icon buttons are round glass everywhere; the old square ones were left in panels and sheets. */
+:root .iconActionButton { border-color: var(--glass-edge-strong); border-radius: 999px; background-color: var(--glass-soft); }
+:root .iconActionButton:not(:disabled):hover { border-color: var(--stroke-strong); background-color: var(--glass-hover); }
+:root .iconActionButton.active { border-color: transparent; background-color: var(--accent-solid); color: var(--on-accent); }
 :root .fui-Button:not(:disabled):hover, .iconActionButton:not(:disabled):hover, .obsLight:hover {
   background-image: radial-gradient(90px circle at var(--mx, 50%) var(--my, 50%), var(--sheen), transparent 70%);
 }
@@ -162,6 +166,10 @@ body, #root { background: transparent !important; }
 :root .fui-Input:focus-within, :root .fui-Textarea:focus-within, :root .fui-Dropdown:focus-within, :root .fui-Combobox:focus-within {
   border-color: var(--brand); box-shadow: 0 0 0 4px var(--accent-bg);
 }
+/* The field's frame carries the focus ring (above). The bare control inside
+   it drew a second, square ring around the rounded frame. */
+:root :is(.fui-Input, .fui-Textarea, .fui-Combobox) :is(input, textarea):focus-visible,
+:root .fui-Dropdown .fui-Dropdown__button:focus-visible { outline: none; }
 :root .fui-Listbox, :root .fui-PopoverSurface, :root .fui-MenuPopover {
   background: var(--glass-strong); -webkit-backdrop-filter: blur(26px) saturate(1.6); backdrop-filter: blur(26px) saturate(1.6);
   border: 1px solid var(--glass-edge); border-radius: 16px; box-shadow: var(--shadow-lg); padding: 6px;
@@ -204,7 +212,12 @@ body, #root { background: transparent !important; }
 :root .modalWindow .fui-Button.dangerButton { border-color: color-mix(in srgb, var(--danger) 55%, transparent); background: var(--danger-bg); color: var(--danger); }
 :root .modalWindow.dangerModal { width: min(600px, 100%); }
 :root .uploadTargetContinue { min-height: 44px; } /* level with the 44px target dropdown beside it */
-:root .drawerSection { border: 1px solid var(--glass-edge); border-radius: 20px; background: color-mix(in srgb, var(--text) 3%, transparent); }
+/* A dialog is the frame; its sections are not boxes inside it. A hairline
+   parts one section from the next. */
+:root .drawerSection { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+:root .drawerSection + .drawerSection { padding-top: 18px; border-top: 1px solid var(--glass-edge); }
+/* The legacy 2px bar along the top of cards and rows; glass edges took its place. */
+:root :is(.panelCard, .summaryPill, .selectedFilesList, .uploadPlanCard, .miniListRow)::before { content: none; }
 :root .drawerFooterInline, :root .profileDialogFooter { gap: 10px; border-top-color: var(--glass-edge); }
 :root .profileDialogFooter { padding-top: 16px; }
 :root .fui-Input, :root .fui-Textarea, :root .fui-Dropdown { border-radius: 12px !important; }
@@ -264,6 +277,8 @@ body, #root { background: transparent !important; }
 .fxRouteBox rect { stroke: var(--glass-edge-strong); fill: color-mix(in srgb, var(--text) 4%, transparent); }
 .fxRouteBox.active rect { fill: var(--accent-bg); stroke: var(--brand); }
 .fxRouteTag { letter-spacing: 0; }
+/* Each node section is the box; its meta grid and role cards are parts of it, split by hairlines. */
+:root .diagItem :is(.diagMetaGrid.compact, .diagRoleCard) { padding: 12px 0 0; border: 0; border-top: 1px solid var(--glass-edge); border-radius: 0; background: none; box-shadow: none; }
 
 /* ---------- 5c. Dialogs on phones ---------- */
 /* Dialogs are portaled to <body>, hence :root rather than .obsPhone. */

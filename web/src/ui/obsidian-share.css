@@ -22,14 +22,15 @@
 }
 .obsShare .shareHeroPanel { padding: 32px; border-top-width: 1px; }
 .obsShare .shareHeroPanel::after { content: none; }
-.obsShare .shareHeroPanel .surfaceCard {
-  border: 1px solid var(--glass-edge); border-radius: 22px; background: color-mix(in srgb, var(--text) 4%, transparent); box-shadow: none;
-}
+/* One frame per region: the hero card holds the preview column unboxed; the
+   holo preview card inside it is the only box there. */
+.obsShare .shareHeroPanel .surfaceCard { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
 .obsShare .shareHeroIntro .fui-Caption1 { font-size: 13px; color: var(--text-soft); text-transform: none; letter-spacing: 0; }
 .obsShare .shareHeroHeadline > :first-child { margin-bottom: 8px; font: 650 38px/1.2 var(--font-sans); letter-spacing: -.015em; color: var(--text); }
 .obsShare .shareHeroHeadline > :not(:first-child) { font-size: 14px; line-height: 1.7; color: var(--text-soft); }
 .obsShare .shareHeroFacts { gap: 10px; }
-.obsShare .summaryPill { padding: 16px 18px; border: 1px solid var(--glass-edge); border-radius: 18px; background: color-mix(in srgb, var(--text) 4%, transparent); }
+/* Facts and metrics read as a spec sheet: figures under hairlines, not tiles. */
+.obsShare .summaryPill { padding: 12px 2px 4px; border: 0; border-top: 1px solid var(--glass-edge); border-radius: 0; background: none; }
 .obsShare .shareHeroFacts .summaryPill > .fui-Text:first-child { font: 12.5px var(--font-sans); color: var(--text-faint); }
 .obsShare .shareHeroFacts .summaryPill > .fui-Text:last-child { font: 600 20px/1.3 var(--font-sans); color: var(--text); }
 .obsShare .sectionHeaderCompact > div > .fui-Text:first-child { font: 650 16px/1.3 var(--font-sans); color: var(--text); }
@@ -39,12 +40,11 @@
 .obsShare .shareStandaloneThumbFallback { border-color: var(--glass-edge); background: radial-gradient(60% 60% at 50% 45%, color-mix(in srgb, var(--prism-v) 14%, transparent), transparent 70%), color-mix(in srgb, var(--text) 3%, transparent); }
 .obsShare .shareStandaloneThumbFallback .obsOrb { --orb: 96px; }
 .obsShare .shareStandaloneActions { gap: 10px; }
-.obsShare .railMetric { padding: 18px; border: 1px solid var(--glass-edge); border-radius: 18px; background: color-mix(in srgb, var(--text) 4%, transparent); }
+.obsShare .railMetric { padding: 12px 2px 4px; border: 0; border-top: 1px solid var(--glass-edge); border-radius: 0; background: none; }
 .obsShare .railMetric > .fui-Text:first-child { font: 12.5px var(--font-sans); color: var(--text-faint); }
 .obsShare .shareMetricGrid .railMetric > .fui-Text:last-child { font: 600 16px/1.5 var(--font-sans); color: var(--text); }
-.obsShare .miniListRow { padding: 14px 16px; border: 1px solid var(--glass-edge); border-radius: 18px; background: color-mix(in srgb, var(--text) 4%, transparent); }
+.obsShare .miniListRow { padding: 14px 2px; border: 0; border-top: 1px solid var(--glass-edge); border-radius: 0; background: none; }
 .obsShare .miniListRow .miniListTitle { font: 600 15px var(--font-sans); }
-.obsShare .drawerSection { border-radius: 16px; }
 .obsShare .fui-Badge { border-radius: 999px; }
 .obsShare .fui-Caption1 { text-transform: none; letter-spacing: 0; }
 .obsShare .fxPrismBand { margin-top: 24px; }
