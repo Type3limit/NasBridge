@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { Button, Caption1, Input, Spinner, Text } from "@fluentui/react-components";
 import { PixelEq } from "../fx/Glyphs";
 import CdShelf from "../fx/CdShelf";
+import SyncedLyrics from "./SyncedLyrics";
 import {
   ChevronRightRegular,
   PauseRegular,
@@ -276,6 +277,23 @@ export default function GlobalMusicPlayer({ p2p, clients = [], user = null, onTo
   const showCompactCover = Boolean(currentTrack?.coverUrl && coverLoadErrorTrackId !== currentTrackId);
   const progressValue = pendingSeek ?? (audioTrackId && audioTrackId === currentTrackId ? localTime : (trackWaitingForPlayback ? 0 : transportPosition));
   const progressPercent = currentDuration > 0 ? Math.max(0, Math.min(100, (progressValue / currentDuration) * 100)) : 0;
+  // Where the song is, for the lyrics: this browser's own audio while it is
+  // playing the track, otherwise the node's position from the last state.
+  const localAudioPlaying = Boolean(audioTrackId && audioTrackId === currentTrackId && audioRef.current && !audioRef.current.paused);
+  const lyricClock = useMemo(() => {
+    if (pendingSeek != null) {
+      return { position: pendingSeek, at: performance.now(), playing: false, duration: currentDuration };
+    }
+    if (localAudioPlaying) {
+      return { position: localTime, at: performance.now(), playing: true, duration: currentDuration };
+    }
+    return {
+      position: trackWaitingForPlayback ? 0 : transportPosition,
+      at: playerState?.receivedAt ?? performance.now(),
+      playing: Boolean(playerState?.isPlaying) && !trackWaitingForPlayback,
+      duration: currentDuration
+    };
+  }, [pendingSeek, localAudioPlaying, localTime, trackWaitingForPlayback, transportPosition, playerState?.receivedAt, playerState?.isPlaying, currentDuration]);
   const queueCount = queueItems.length;
   const queuedCandidateKeys = useMemo(() => new Set(queueItems.map((item) => `${String(item?.source || "")}:${String(item?.providerTrackId || "")}`)), [queueItems]);
   const cardOpen = !dragging && (cardPinnedOpen || popupOpen);
@@ -405,6 +423,8 @@ export default function GlobalMusicPlayer({ p2p, clients = [], user = null, onTo
     if (!normalizedState) {
       return null;
     }
+    // When this position was read: the lyrics move on from here while it plays.
+    normalizedState.receivedAt = performance.now();
     if (options.force) {
       setPlayerState(normalizedState);
       return normalizedState;
@@ -1587,7 +1607,7 @@ export default function GlobalMusicPlayer({ p2p, clients = [], user = null, onTo
             {deckTab === "shelf" ? <CdShelf tracks={queueItems} currentIndex={currentIndexValue} playing={Boolean(playerState?.isPlaying)} /> : null}
             {deckTab === "account" && isAdmin ? accountPanel : null}
             {deckTab === "lyrics" ? (
-              <div className="musicDeckPane"><pre className="musicDeckLyrics">{currentTrack?.lyrics || "当前曲目没有可用歌词。"}</pre></div>
+              <SyncedLyrics className="musicDeckPane" text={currentTrack?.lyrics} clock={lyricClock} trackKey={currentTrackId} />
             ) : null}
           </aside>
         ) : null}
