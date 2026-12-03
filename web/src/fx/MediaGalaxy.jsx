@@ -71,9 +71,12 @@ function armAngle(arm, arms, base) {
 // Stars, clouds and the ring, as instance data: orbit (r, theta, height,
 // size px), colour (rgb, strength), meta (kind, spin rate, seed, warp delay).
 function buildParticles(clients, files) {
-  const nodes = clients.length ? clients.slice(0, 5) : [null, null, null];
-  const arms = Math.max(2, nodes.length);
-  const armOnline = Array.from({ length: arms }, (_, k) => (nodes[k] ? nodes[k].status === "online" : true));
+  // An arm for each storage node, up to five; a single node gets two. With no
+  // nodes, three arms, all lit.
+  const nodes = clients.slice(0, 5);
+  const arms = nodes.length ? Math.max(2, nodes.length) : 3;
+  const nodeOf = arm => (nodes.length ? nodes[arm % nodes.length] : null);
+  const armOnline = Array.from({ length: arms }, (_, k) => (nodeOf(k) ? nodeOf(k).status === "online" : true));
   // A fixed seed: the stars keep their places when the nodes load or change state.
   const random = seededRandom(hashString("nasbridge-galaxy"));
   const gauss = () => Math.sqrt(-2 * Math.log(1 - random())) * Math.cos(Math.PI * 2 * random());
@@ -122,11 +125,20 @@ function buildParticles(clients, files) {
   for (let i = 0; i < 90; i += 1) {
     push(EYE * (1 + gauss() * 0.01), random() * Math.PI * 2, 0, 24 + random() * 30, random() < 0.6 ? COLOR.gold : COLOR.amber, 0.2, KIND.cloud, RING_SPIN, 0);
   }
-  // Files: a spiked star each on its node's arm, the newest nearest the ring.
-  const armOf = new Map(nodes.map((node, k) => [node?.id, k]));
+  // Files: a spiked star each on its node's arms, the newest nearest the ring.
+  const armsOf = new Map();
+  for (let k = 0; k < arms; k += 1) {
+    const id = nodeOf(k)?.id;
+    if (!armsOf.has(id)) armsOf.set(id, []);
+    armsOf.get(id).push(k);
+  }
+  const dealt = new Map();
   const byArm = new Map();
   for (const file of [...files].sort(newestFirst).slice(0, 400)) {
-    const arm = armOf.get(file.clientId) ?? (hashString(String(file.clientId || "")) % arms);
+    const own = armsOf.get(file.clientId);
+    const turn = dealt.get(file.clientId) || 0;
+    dealt.set(file.clientId, turn + 1);
+    const arm = own ? own[turn % own.length] : hashString(String(file.clientId || "")) % arms;
     if (!byArm.has(arm)) byArm.set(arm, []);
     byArm.get(arm).push(file);
   }
@@ -141,9 +153,10 @@ function buildParticles(clients, files) {
   return { data: new Float32Array(data), count: data.length / 12, arms, base };
 }
 
-// The newest media as discs, dealt round the arms, newest innermost and largest.
+// The newest media as discs, dealt round the arms (at most eight to an arm,
+// so two arms are not crowded), newest innermost and largest.
 function discSlots(media, arms, base) {
-  const count = Math.min(MAX_DISCS, media.length);
+  const count = Math.min(MAX_DISCS, media.length, arms * 8);
   const rows = Math.max(1, Math.ceil(count / arms));
   const random = seededRandom(7);
   return media.slice(0, count).map((file, j) => {
@@ -334,30 +347,58 @@ function link(gl, vertexSource, fragmentSource) {
 
 function Galaxy({ files, clients, thumbMap, getThumbKey, onOpen, onFail, children, cue }) {
   const sectionRef = useRef(null);
-  const canvasRef = useRef(null);
+  const skyRef = useRef(null);
   const labelRef = useRef(null);
   const tier = useFxTier();
   const light = useThemeMode() === "light";
   const [hovered, setHovered] = useState(-1);
+  // The arms come from the node list, so the warp waits for it (a NAS with no
+  // nodes yet gets its three arms after a moment).
+  const [ready, setReady] = useState(clients.length > 0);
+  useEffect(() => {
+    if (ready) return undefined;
+    if (clients.length) {
+      setReady(true);
+      return undefined;
+    }
+    const timer = setTimeout(() => setReady(true), 1200);
+    return () => clearTimeout(timer);
+  }, [ready, clients.length]);
 
   const clientsKey = clients.map(c => `${c.id}:${c.status}`).join("|");
-  const media = useMemo(() => files.filter(file => isMedia(file.mimeType)).sort(newestFirst), [files]);
+  // The file list is fetched again every few seconds as a new array, so the
+  // galaxy rebuilds (and redraws) only when its content changes.
+  const filesKey = useMemo(() => files.map(f => `${f.id}|${f.clientId}|${f.path}|${f.size}|${f.mimeType}|${f.createdAt}`).join("\n"), [files]);
+  // Discs go to the newest pictures and videos that have a thumbnail or will
+  // get one because their node is online; the rest would stay bubbles.
+  const media = useMemo(() => {
+    const online = new Set(clients.filter(c => c.status === "online").map(c => c.id));
+    return files.filter(file => isMedia(file.mimeType) && (online.has(file.clientId) || thumbMap[getThumbKey(file)]?.url)).sort(newestFirst);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filesKey, clientsKey, thumbMap, getThumbKey]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const particles = useMemo(() => buildParticles(clients, files), [clientsKey, files]);
-  const slots = useMemo(() => discSlots(media, particles.arms, particles.base), [media, particles]);
+  const particles = useMemo(() => buildParticles(clients, files), [clientsKey, filesKey]);
+  const discKey = media.slice(0, MAX_DISCS).map(getThumbKey).join("\n");
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const slots = useMemo(() => discSlots(media, particles.arms, particles.base), [discKey, particles]);
   const urls = slots.map(slot => thumbMap[getThumbKey(slot.file)]?.url || "");
 
   // Everything the frame loop reads, refreshed on each render.
   const live = useRef({});
-  Object.assign(live.current, { tier, light, particles, slots, urls, onOpen });
+  Object.assign(live.current, { tier, light, ready, particles, slots, urls, onOpen });
 
   useEffect(() => {
     const section = sectionRef.current;
-    const canvas = canvasRef.current;
+    // A canvas of this mount's own, so its context can be let go on unmount
+    // (and the development double mount gets a fresh one).
+    const canvas = document.createElement("canvas");
+    skyRef.current.appendChild(canvas);
     const gl = canvas.getContext("webgl2", { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, powerPreference: "low-power" });
     const particleProgram = gl && link(gl, PARTICLE_VS, PARTICLE_FS);
     const discProgram = gl && link(gl, DISC_VS, DISC_FS);
     if (!gl || !particleProgram || !discProgram) {
+      gl?.getExtension("WEBGL_lose_context")?.loseContext();
+      canvas.remove();
       onFail();
       return undefined;
     }
@@ -563,7 +604,8 @@ function Galaxy({ files, clients, thumbMap, getThumbKey, onOpen, onFail, childre
 
     const frame = now => {
       raf = 0;
-      if (!alive) return;
+      // Nothing until the nodes are in; the refresh then kicks the warp off.
+      if (!alive || !live.current.ready) return;
       const dt = Math.min(0.1, (now - lastFrame) / 1000);
       lastFrame = now;
       if (running()) {
@@ -692,21 +734,24 @@ function Galaxy({ files, clients, thumbMap, getThumbKey, onOpen, onFail, childre
       gl.deleteTexture(atlas);
       gl.deleteProgram(particleProgram);
       gl.deleteProgram(discProgram);
+      gl.getExtension("WEBGL_lose_context")?.loseContext();
+      canvas.remove();
     };
     // The loop reads props through `live`; it is set up once.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // New data, thumbnails, theme or tier: redraw (and load any new tiles).
+  // New data, thumbnails, theme or tier, or the nodes arriving: redraw (and
+  // load any new tiles).
   const urlsKey = urls.join("\n");
   useEffect(() => {
     live.current.refresh?.();
-  }, [particles, slots, urlsKey, light, tier]);
+  }, [particles, slots, urlsKey, light, tier, ready]);
 
   const hoveredFile = hovered >= 0 ? slots[hovered]?.file : null;
   return (
     <section ref={sectionRef} className="mvHero mgHero">
-      <div className="mvVortex mgSky" aria-hidden="true"><canvas ref={canvasRef} /></div>
+      <div ref={skyRef} className="mvVortex mgSky" aria-hidden="true" />
       <div className="mvCenter">{children}</div>
       <div ref={labelRef} className="mgLabel" hidden={!hoveredFile}>{hoveredFile?.name || ""}</div>
       {cue}
