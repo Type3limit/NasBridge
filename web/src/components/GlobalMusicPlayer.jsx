@@ -1134,7 +1134,7 @@ export default function GlobalMusicPlayer({ p2p, clients = [], user = null, onTo
       onToast?.(`已加入全局播放队列: ${result?.track?.title || candidate.title || "新曲目"}`, "success");
     } catch (error) {
       const message = error?.message || "入队失败";
-      updateAudioError(message);
+      // Shown once, under the search box next to the results; the now-playing error is for playback.
       setSearchError(message);
       onToast?.(message, "error");
     } finally {
@@ -1518,15 +1518,18 @@ export default function GlobalMusicPlayer({ p2p, clients = [], user = null, onTo
     </div>
   );
 
+  // A scanned key stops working at the expiry QQ gave it (WeChat: about three days) and nothing
+  // renews it, so a stored but expired key is not a login: VIP songs fail with it.
+  const qqExpired = Boolean(qqAccount?.loggedIn && qqAccount.expiresAt && Date.parse(qqAccount.expiresAt) <= Date.now());
   const accountPanel = (
     <div className="musicDeckPane">
       <div className="musicAccountStatus">
-        <span className={`musicAccountDot${qqAccount?.loggedIn ? " on" : ""}`} aria-hidden="true" />
+        <span className={`musicAccountDot${qqAccount?.loggedIn && !qqExpired ? " on" : ""}`} aria-hidden="true" />
         <div className="musicDeckRowText">
-          <span className="musicDeckRowTitle">{qqAccount?.loggedIn ? `已登录 ${qqAccount.account || ""}` : "未登录 QQ 音乐"}</span>
+          <span className="musicDeckRowTitle">{qqAccount?.loggedIn ? `${qqExpired ? "登录已过期" : "已登录"} ${qqAccount.account || ""}` : "未登录 QQ 音乐"}</span>
           <span className="musicDeckRowMeta">
             {qqAccount?.loggedIn
-              ? `${qqAccount.provider === "wechat" ? "微信" : "QQ"} 扫码 · ${qqAccount.refreshedAt ? new Date(qqAccount.refreshedAt).toLocaleString() : "手动填写"}${qqAccount.expiresAt ? ` · ${new Date(qqAccount.expiresAt).toLocaleDateString()} 到期` : ""}`
+              ? `${qqAccount.provider === "wechat" ? "微信" : "QQ"} 扫码 · ${qqAccount.refreshedAt ? new Date(qqAccount.refreshedAt).toLocaleString() : "手动填写"}${qqAccount.expiresAt ? ` · ${new Date(qqAccount.expiresAt).toLocaleDateString()} ${qqExpired ? "已过期，会员歌曲放不了，请重新扫码" : "到期"}` : ""}`
               : "登录后才能搜索和播放 QQ 音乐的大部分歌曲"}
           </span>
         </div>
