@@ -3040,7 +3040,10 @@ export class P2PBridgePool {
   }
 
   onServerMessage(listener) {
-    return this.getBridge("control").addServerMessageListener(listener);
+    // The share page's pool has no control peer (only preview and download):
+    // listen on the bridge it has rather than throwing, which blanked the page.
+    const bridge = this.bridges.get("control") || this.bridges.values().next().value;
+    return bridge ? bridge.addServerMessageListener(listener) : () => {};
   }
 
   emitDiagnostics() {
