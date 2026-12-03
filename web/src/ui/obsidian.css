@@ -25,9 +25,11 @@
 
 /* Shell geometry, on :root because the jukebox (portaled to <body>) lines up
    with the dock too. The slab is centred and at most --obs-stage-max wide;
-   the dock hugs its left edge, so on very wide screens both move inwards. */
+   the dock hugs its left edge. The cap only bites past about 2560 px, so on
+   ordinary wide screens the dock sits at the window's edge under the wordmark
+   and the slab takes the rest; on ultrawide ones both move inwards. */
 :root {
-  --obs-edge: 28px; --obs-bar-h: 70px; --obs-foot: 20px; --obs-stage-max: 1600px;
+  --obs-edge: 28px; --obs-bar-h: 70px; --obs-foot: 20px; --obs-stage-max: 2400px;
   --obs-dock-w: 86px; --obs-dock-gap: 16px; --obs-record: 56px;
   --obs-dock-x: calc(var(--obs-edge) + max(0px, (100vw - 2 * var(--obs-edge) - var(--obs-dock-w) - var(--obs-dock-gap) - var(--obs-stage-max)) / 2));
 }
