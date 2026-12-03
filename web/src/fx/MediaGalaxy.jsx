@@ -45,7 +45,9 @@ function fileColor(mime = "") {
   if (/^text\/|pdf|document|sheet|presentation|msword/.test(mime)) return COLOR.ice;
   return COLOR.teal;
 }
-const newestFirst = (a, b) => (Date.parse(b.createdAt || 0) || 0) - (Date.parse(a.createdAt || 0) || 0);
+// Newest first, each date read once: parsing inside the comparator costs
+// tens of milliseconds on a library of thousands.
+const byNewest = list => list.map(file => [Date.parse(file.createdAt || 0) || 0, file]).sort((a, b) => b[0] - a[0]).map(([, file]) => file);
 
 // Where a point of the disc lands on screen; the shader does the same sum.
 function project(r, theta, height, spin, tilt, view) {
@@ -134,7 +136,7 @@ function buildParticles(clients, files) {
   }
   const dealt = new Map();
   const byArm = new Map();
-  for (const file of [...files].sort(newestFirst).slice(0, 400)) {
+  for (const file of byNewest(files).slice(0, 400)) {
     const own = armsOf.get(file.clientId);
     const turn = dealt.get(file.clientId) || 0;
     dealt.set(file.clientId, turn + 1);
@@ -369,16 +371,24 @@ function Galaxy({ files, clients, thumbMap, getThumbKey, onOpen, onFail, childre
   // The file list is fetched again every few seconds as a new array, so the
   // galaxy rebuilds (and redraws) only when its content changes.
   const filesKey = useMemo(() => files.map(f => `${f.id}|${f.clientId}|${f.path}|${f.size}|${f.mimeType}|${f.createdAt}`).join("\n"), [files]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const sortedMedia = useMemo(() => byNewest(files.filter(file => isMedia(file.mimeType))), [filesKey]);
   // Discs go to the newest pictures and videos that have a thumbnail or will
-  // get one because their node is online; the rest would stay bubbles.
+  // get one because their node is online; the rest would stay bubbles. Each
+  // thumbnail that arrives only walks the sorted list to the first few.
   const media = useMemo(() => {
     const online = new Set(clients.filter(c => c.status === "online").map(c => c.id));
-    return files.filter(file => isMedia(file.mimeType) && (online.has(file.clientId) || thumbMap[getThumbKey(file)]?.url)).sort(newestFirst);
+    const picked = [];
+    for (const file of sortedMedia) {
+      if (picked.length === MAX_DISCS) break;
+      if (online.has(file.clientId) || thumbMap[getThumbKey(file)]?.url) picked.push(file);
+    }
+    return picked;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filesKey, clientsKey, thumbMap, getThumbKey]);
+  }, [sortedMedia, clientsKey, thumbMap, getThumbKey]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const particles = useMemo(() => buildParticles(clients, files), [clientsKey, filesKey]);
-  const discKey = media.slice(0, MAX_DISCS).map(getThumbKey).join("\n");
+  const discKey = media.map(getThumbKey).join("\n");
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const slots = useMemo(() => discSlots(media, particles.arms, particles.base), [discKey, particles]);
   const urls = slots.map(slot => thumbMap[getThumbKey(slot.file)]?.url || "");
