@@ -7,8 +7,8 @@ import { useSpin } from "./spin";
  * 6wmr7uw, Nothing to Watch). CSS 3D with plain <img>, because the poster
  * and thumbnail hosts do not all allow canvas reads. Items sit on a
  * Fibonacci sphere and face outward; focusing one (Tab) turns it to the
- * front. Two uses: the explorer's globe view for picture folders, and the
- * anime page's "今天看什么" draw.
+ * front. Two uses: the explorer's globe view (pictures, and videos that have
+ * a thumbnail, marked with a play sign), and the anime page's "今天看什么" draw.
  */
 const GOLDEN = 137.508;
 
@@ -44,6 +44,7 @@ export function SphereGallery({ items, radius = 250, card = 92, picked = null, d
           >
             <span className="fxSphereFace">
               <img src={item.src} alt="" draggable="false" decoding="async" />
+              {item.video ? <span className="fxSpherePlay" aria-hidden="true" /> : null}
             </span>
           </button>
         ))}
@@ -52,21 +53,25 @@ export function SphereGallery({ items, radius = 250, card = 92, picked = null, d
   );
 }
 
-/* Explorer: the pictures of the current folder, when there are enough. */
-export function ExplorerGlobe({ entries, thumbMap, getThumbKey, isImage, onOpen, onExit }) {
+/* Explorer: the pictures and videos of the current folder that have a thumbnail, when there are enough. */
+export function ExplorerGlobe({ entries, thumbMap, getThumbKey, isImage, isVideo, onOpen, onExit }) {
+  const isMedia = mimeType => isImage(mimeType) || isVideo(mimeType);
   const items = useMemo(() => entries
-    .filter(entry => entry.kind !== "folder" && isImage(entry.file?.mimeType) && thumbMap[getThumbKey(entry.file)]?.url)
+    .filter(entry => entry.kind !== "folder" && (isImage(entry.file?.mimeType) || isVideo(entry.file?.mimeType)) && thumbMap[getThumbKey(entry.file)]?.url)
     .slice(0, 60)
-    .map(entry => ({ key: entry.key, src: thumbMap[getThumbKey(entry.file)].url, label: `预览 ${entry.file.name}`, file: entry.file })), [entries, thumbMap, getThumbKey, isImage]);
-  const imageCount = useMemo(() => entries.filter(entry => entry.kind !== "folder" && isImage(entry.file?.mimeType)).length, [entries, isImage]);
+    .map(entry => {
+      const video = isVideo(entry.file.mimeType);
+      return { key: entry.key, src: thumbMap[getThumbKey(entry.file)].url, label: `${video ? "播放" : "预览"} ${entry.file.name}`, file: entry.file, video };
+    }), [entries, thumbMap, getThumbKey, isImage, isVideo]);
+  const mediaCount = entries.filter(entry => entry.kind !== "folder" && isMedia(entry.file?.mimeType)).length;
   if (items.length < 6) {
-    // Thumbnails arrive a few at a time; say so while there are enough pictures on the way.
-    const loading = imageCount >= 6;
+    // Thumbnails arrive a few at a time; say so while there are enough on the way.
+    const loading = mediaCount >= 6;
     return (
       <div className={`fxGlobeEmpty${loading ? " loading" : ""}`}>
         <p>{loading
-          ? `正在载入缩略图：${items.length} / ${Math.min(imageCount, 60)} 张，凑够 6 张就排成球形。`
-          : "这个目录里的图片不到 6 张，球形相册放不下。换一个图片多的目录再试。"}</p>
+          ? `正在载入缩略图：${items.length} / ${Math.min(mediaCount, 60)} 张，凑够 6 张就排成球形。`
+          : "这个目录里的图片和视频不到 6 个，球形相册放不下。换一个图片或视频多的目录再试。"}</p>
         <button type="button" className="fxGlobeBack" onClick={onExit}>回到网格</button>
       </div>
     );
@@ -74,8 +79,8 @@ export function ExplorerGlobe({ entries, thumbMap, getThumbKey, isImage, onOpen,
   const radius = Math.round(Math.min(300, 130 + items.length * 3.2));
   return (
     <div className="fxGlobeView">
-      <SphereGallery items={items} radius={radius} card={items.length > 36 ? 78 : 92} onOpen={item => onOpen(item.file)} label="球形相册：拖动转动，点击图片预览" />
-      <p className="fxGlobeHint">拖动转动相册，点击图片预览；共 {items.length} 张</p>
+      <SphereGallery items={items} radius={radius} card={items.length > 36 ? 78 : 92} onOpen={item => onOpen(item.file)} label="球形相册：拖动转动，点击图片预览、点击视频播放" />
+      <p className="fxGlobeHint">拖动转动相册，点击图片预览、点击视频播放；共 {items.length} 项</p>
     </div>
   );
 }

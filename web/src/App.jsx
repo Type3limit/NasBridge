@@ -1855,7 +1855,7 @@ export default function App() {
             </>
           )}
 
-          {viewMode === "globe" && <ExplorerGlobe entries={currentExplorerEntries} thumbMap={thumbMap} getThumbKey={getThumbKey} isImage={isImageMime} onOpen={preview} onExit={() => { viewModePickedRef.current = true; setViewMode("grid"); }} />}
+          {viewMode === "globe" && <ExplorerGlobe entries={currentExplorerEntries} thumbMap={thumbMap} getThumbKey={getThumbKey} isImage={isImageMime} isVideo={isVideoMime} onOpen={preview} onExit={() => { viewModePickedRef.current = true; setViewMode("grid"); }} />}
           {viewMode === "grid" && (
             <div
               className="fileList fileGridScroller"
