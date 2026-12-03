@@ -35,12 +35,15 @@ export async function apiRequest(path, { method = "GET", token, body } = {}) {
   });
   if (!response.ok) {
     const errorText = await response.text();
+    // The server answers errors as {message} or {error}; show that text, not the raw JSON.
+    let message = errorText;
     try {
       const parsed = JSON.parse(errorText);
-      throw new Error(parsed?.message || errorText || "request failed");
+      message = parsed?.message || parsed?.error || errorText;
     } catch {
-      throw new Error(errorText || "request failed");
+      // not JSON: keep the raw text
     }
+    throw new Error(message || "request failed");
   }
   return response.json();
 }

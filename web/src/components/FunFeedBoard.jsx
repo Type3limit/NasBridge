@@ -227,6 +227,10 @@ export default function FunFeedBoard() {
   const genRef = useRef(0);
   const loadingRef = useRef(false);
   const doneRef = useRef(false);
+  // Set when a page fails to load. The automatic loaders (sentinel observer, backfill)
+  // then stop, so a feed that keeps failing is not re-requested in a tight loop;
+  // the retry button, a tab switch or a dismissed card still load.
+  const failedRef = useRef(false);
   const itemsRef = useRef(items);
   const relayoutingRef = useRef(false);
   const modalStackRef = useRef([]);
@@ -420,6 +424,7 @@ export default function FunFeedBoard() {
   const loadMore = useCallback(async () => {
     if (loadingRef.current || doneRef.current) return;
     loadingRef.current = true;
+    failedRef.current = false;
     setLoading(true);
     setErrorMsg("");
     const gen = genRef.current;
@@ -465,6 +470,7 @@ export default function FunFeedBoard() {
       }
     } catch (err) {
       if (gen === genRef.current) {
+        failedRef.current = true;
         setErrorMsg(err?.message || "加载失败");
       }
     } finally {
@@ -538,7 +544,7 @@ export default function FunFeedBoard() {
     if (!sentinel || typeof IntersectionObserver === "undefined") return undefined;
     const io = new IntersectionObserver(
       (entries) => {
-        if (entries.some((e) => e.isIntersecting) && !loadingRef.current && !doneRef.current) {
+        if (entries.some((e) => e.isIntersecting) && !loadingRef.current && !doneRef.current && !failedRef.current) {
           loadMore();
         }
       },
@@ -551,7 +557,7 @@ export default function FunFeedBoard() {
   // Backfill automatically when switching 1-col -> 3-col brings sentinel into viewport
   useEffect(() => {
     const el = sentinelRef.current;
-    if (!el || loading || done) return;
+    if (!el || loading || done || failedRef.current) return;
     if (el.getBoundingClientRect().top < window.innerHeight + 800) {
       loadMore();
     }
