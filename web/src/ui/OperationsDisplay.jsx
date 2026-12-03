@@ -1,7 +1,8 @@
-import { lazy, Suspense, useMemo } from "react";
-import { ArrowSwapRegular, ChatMultipleRegular, DocumentRegular, FolderRegular, ImageRegular, MusicNote2Regular, ServerRegular, ShareRegular, VideoClipRegular } from "@fluentui/react-icons";
+import { lazy, Suspense, useMemo, useRef } from "react";
+import { ArrowSwapRegular, ChatMultipleRegular, ChevronDownRegular, DocumentRegular, FolderRegular, ImageRegular, MusicNote2Regular, ServerRegular, ShareRegular, VideoClipRegular } from "@fluentui/react-icons";
 import MusicCommandBoard from "../components/MusicCommandBoard";
 import ContourTerrain from "../fx/ContourTerrain";
+import MediaVortex from "../fx/MediaVortex";
 import SlotNumber from "../fx/SlotNumber";
 import NodeInstruments from "../fx/InstrumentPanel";
 import { LegalLine } from "./ObsidianShell";
@@ -34,12 +35,15 @@ function greeting(date = new Date()) {
 
 const NODE_STATE = { online: "在线", disabled: "停用" };
 
-// Command center (Obsidian): the storage terrain is the stage, with a greeting
-// and a one-line summary over it, four serif readouts along its foot, the
-// modules as live "stations" below, then the jukebox board, the node list and
-// the fun feed.
-export function OperationsOverview({ userName = "", tabs = [], onlineCount, clients, files, fileList = [], shares, uploads, downloads, onUpload, onDiagnostics, onRefresh, onNavigate }) {
+// Command center (Obsidian). Screen 1: the newest media as a turning vortex
+// around the greeting and a one-line summary. Screen 2: the storage terrain as
+// the stage, four serif readouts along its foot, the modules as live
+// "stations" below, then the jukebox board and the node list. Screen 3: the
+// fun feed.
+export function OperationsOverview({ userName = "", tabs = [], onlineCount, clients, files, fileList = [], thumbMap = {}, getThumbKey, shares, uploads, downloads, onUpload, onDiagnostics, onRefresh, onNavigate }) {
   const transfers = uploads + downloads;
+  const stageRef = useRef(null);
+  const toStage = () => stageRef.current?.scrollIntoView({ block: "start", behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   // One hill per storage node; its share of the indexed files sets how wide it spreads.
   const terrainNodes = useMemo(() => {
     const counts = new Map();
@@ -58,14 +62,19 @@ export function OperationsOverview({ userName = "", tabs = [], onlineCount, clie
     anime: "本季新番"
   };
   const summary = clients.length
-    ? `${clients.length} 个存储节点里有 ${onlineCount} 个在线，${files} 个文件已索引${transfers ? `，${transfers} 个传输正在进行` : ""}。`
-    : "还没有存储节点接入。在存储机上启动 storage-client，它会出现在这片地形上。";
+    ? `${clients.length}\u00a0个存储节点里有\u00a0${onlineCount}\u00a0个在线，${files}\u00a0个文件已索引${transfers ? `，${transfers}\u00a0个传输正在进行` : ""}。`
+    : "还没有存储节点接入。在存储机上启动 storage-client，它的图片和视频会出现在这里。";
   return <section className="obsHome workspacePage">
-    <div className="obsHomeStage">
+    <MediaVortex files={fileList} thumbMap={thumbMap} getThumbKey={getThumbKey} cue={<button type="button" className="mvCue" onClick={toStage}>指挥中心<ChevronDownRegular aria-hidden="true"/></button>}>
+      <p className="mvGreeting">{userName ? `${greeting()}，${userName}` : greeting()}</p>
+      <p className="mvSummary">{summary}</p>
+      <div className="mvActions"><button type="button" className="obsAction primary obsLight" onClick={() => onNavigate("explorer")}>浏览文件</button></div>
+    </MediaVortex>
+    <div className="obsHomeStage" ref={stageRef}>
       <ContourTerrain className="obsHomeTerrain" nodes={terrainNodes} onSelect={() => onNavigate("terminals")}/>
       <header className="obsHomeHello">
-        <h1>{userName ? `${greeting()}，${userName}` : greeting()}</h1>
-        <p>{summary}</p>
+        <h1>指挥中心</h1>
+        <p>{clients.length ? <>每座山是一台存储节点，存的文件越多，山铺得越开。<br/>点山头查看终端状态。</> : "还没有存储节点接入。在存储机上启动 storage-client，它会出现在这片地形上。"}</p>
         <div className="obsHomeActions">
           <button type="button" className="obsAction obsLight" onClick={onDiagnostics}>链路诊断</button>
           <button type="button" className="obsAction obsLight" onClick={onRefresh}>同步索引</button>

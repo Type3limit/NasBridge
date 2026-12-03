@@ -1333,7 +1333,7 @@ export default function App() {
   }
 
   function renderOverviewPage() {
-    return <OperationsOverview onlineCount={onlineCount} clients={clients} files={files.length} fileList={files} shares={shares.length}
+    return <OperationsOverview onlineCount={onlineCount} clients={clients} files={files.length} fileList={files} thumbMap={thumbMap} getThumbKey={getThumbKey} shares={shares.length}
       uploads={visibleUploadJobs.length} downloads={downloadingCount} wsState={diagnostics.wsState}
       lastRefresh={formatRelativeTime(lastRefreshAt)} onUpload={() => setUploadOpen(true)}
       onDiagnostics={() => setDiagnosticsOpen(true)} onRefresh={() => refreshAll()} onNavigate={handleWorkspaceTabSelect}

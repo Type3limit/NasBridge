@@ -176,6 +176,8 @@ export default function ContourTerrain({ nodes = [], className = "", onSelect })
   const dragRef = useRef(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [spots, setSpots] = useState(loadPins);
+  // The hills rise the first time the terrain comes into view (it sits below the fold now).
+  const [seen, setSeen] = useState(() => liftRef.current >= 1);
   const light = useThemeMode() === "light";
   const spotsRef = useRef(spots);
   spotsRef.current = spots;
@@ -246,14 +248,28 @@ export default function ContourTerrain({ nodes = [], className = "", onSelect })
   }, [hills, size]);
 
   useEffect(() => {
+    if (seen) return undefined;
+    const node = wrapRef.current;
+    if (!node || typeof IntersectionObserver === "undefined") {
+      setSeen(true);
+      return undefined;
+    }
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) setSeen(true);
+    }, { threshold: 0.25 });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [seen]);
+
+  useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas || !size.width || !size.height) return undefined;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     canvas.width = Math.round(size.width * dpr);
     canvas.height = Math.round(size.height * dpr);
     const ctx = canvas.getContext("2d");
-    if (liftRef.current >= 1) {
-      drawTerrain(ctx, field, size.width, size.height, 1, dpr, light);
+    if (liftRef.current >= 1 || !seen) {
+      drawTerrain(ctx, field, size.width, size.height, easeOutCubic(liftRef.current), dpr, light);
       return undefined;
     }
     const start = performance.now() - liftRef.current * GROW_MS;
@@ -265,7 +281,7 @@ export default function ContourTerrain({ nodes = [], className = "", onSelect })
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [field, size, light]);
+  }, [field, size, light, seen]);
 
   function moveSpot(id, x, y) {
     setSpots(prev => ({

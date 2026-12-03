@@ -242,6 +242,76 @@ body:has(.overlay) .musicShell { z-index: 0; }
 
 /* ---------- 4. Command center ---------- */
 .obsHome { gap: 18px; padding-bottom: 28px; }
+/* Screen 1: the media vortex (fx/MediaVortex) round the greeting, on the bare
+   light field. The overview snaps to each screen's top when a scroll ends near it. */
+.obsApp .mainCanvas.obsCanvas[data-module="overview"] { scroll-snap-type: y proximity; }
+.obsApp .obsCanvas[data-module="overview"] :is(.mvHero, .obsHomeStage, .tacFunBoard) { scroll-snap-align: start; scroll-margin-top: 6px; }
+.mvHero {
+  --mv-scale: 1;
+  position: relative; display: grid; place-items: center; flex: 0 0 auto;
+  height: calc(100dvh - var(--obs-bar-h) - 12px); min-height: 540px; overflow: hidden; overflow: clip;
+}
+/* The vortex fades out at the sides and the foot instead of being cut by the
+   screen's edge. The ring is tilted back 55deg and each disc turns 55deg
+   forward again to face the viewer: every 55deg below goes together. They
+   are literal on purpose, since a var() in the discs' keyframes costs style
+   work on every frame. */
+.mvVortex {
+  position: absolute; inset: 0; perspective: 1500px; perspective-origin: 50% calc(52% - 160px); pointer-events: none;
+  -webkit-mask: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent), linear-gradient(#000 76%, transparent); -webkit-mask-composite: source-in;
+  mask: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent), linear-gradient(#000 76%, transparent); mask-composite: intersect;
+}
+.mvTilt { position: absolute; left: 50%; top: 52%; transform-style: preserve-3d; scale: var(--mv-scale); transform: rotateX(55deg); }
+.mvSpin { position: absolute; transform-style: preserve-3d; animation: mvSpin 96s linear infinite; }
+.mvSpin.fast { animation-duration: 28s; }
+.mvSlot { position: absolute; left: 0; top: 0; transform-style: preserve-3d; }
+.mvFace {
+  position: absolute; left: calc(var(--s) / -2); top: calc(var(--s) / -2); width: var(--s); height: var(--s); overflow: hidden; border-radius: 50%;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .18), 0 16px 30px -14px rgba(0, 0, 0, .7);
+  transform: rotateX(-55deg);
+  animation: mvFace 96s linear infinite, mvIn 1s var(--spring) backwards; animation-delay: 0s, calc(var(--i) * 30ms + .15s);
+}
+.mvFace img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.mvFace.glass {
+  background: radial-gradient(circle at 34% 28%, rgba(255, 255, 255, .55), transparent 30%), conic-gradient(from calc(var(--h) * 1deg), color-mix(in srgb, var(--prism-c) 55%, transparent), color-mix(in srgb, var(--prism-m) 50%, transparent), color-mix(in srgb, var(--brand) 55%, transparent), color-mix(in srgb, var(--prism-c) 55%, transparent));
+  opacity: .5;
+}
+.mvStreak {
+  position: absolute; left: calc(var(--len) / -2); top: -7px; width: var(--len); height: 14px; border-radius: 999px;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--prism-c) 70%, transparent) 34%, var(--prism-v) 58%, var(--prism-m) 74%, var(--brand) 90%, #fff);
+  filter: blur(3px); opacity: .9;
+}
+:root[data-theme="light"] .mvFace { box-shadow: 0 0 0 1px rgba(255, 255, 255, .7), 0 14px 26px -14px rgba(40, 44, 80, .45); }
+.mvHero.paused :is(.mvSpin, .mvFace) { animation-play-state: paused; }
+/* Lite tier: the discs stay put (they keep their entrance), only the streaks turn. */
+.mvHero.lite .mvSpin:not(.fast) { animation: none; }
+.mvHero.lite .mvFace { animation: mvIn 1s var(--spring) backwards; animation-delay: calc(var(--i) * 30ms + .15s); }
+.mvCenter { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; max-width: 640px; padding: 0 24px; text-align: center; animation: mvRise 1s .3s var(--ease-out) backwards; }
+.mvCenter::before { content: ""; position: absolute; inset: -70px -90px; z-index: -1; pointer-events: none; background: radial-gradient(closest-side, color-mix(in srgb, var(--page-bg) 72%, transparent), transparent); }
+.mvGreeting { margin: 0; font: 600 clamp(44px, 5vw, 74px)/1.08 var(--font-sans); letter-spacing: -.025em; color: var(--text); text-wrap: balance; }
+.mvSummary { max-width: 30em; margin: 18px 0 0; font-size: 16px; line-height: 1.7; color: var(--text-soft); text-wrap: pretty; }
+.mvActions { display: flex; gap: 10px; margin-top: 28px; }
+.mvCue {
+  position: absolute; left: 50%; bottom: 20px; z-index: 2; translate: -50% 0; display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px 0 18px;
+  border: 1px solid var(--glass-edge); border-radius: 999px; background: var(--glass-soft); color: var(--text-soft); font: 600 13px var(--font-sans); cursor: pointer;
+}
+.mvCue:hover { border-color: var(--glass-edge-strong); background: var(--glass-hover); color: var(--text); }
+.mvCue:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.mvCue svg { width: 16px; height: 16px; }
+@keyframes mvSpin { to { transform: rotateZ(360deg); } }
+@keyframes mvFace { from { transform: rotateZ(0deg) rotateX(-55deg); } to { transform: rotateZ(-360deg) rotateX(-55deg); } }
+@keyframes mvIn { from { opacity: 0; scale: .2; } }
+@keyframes mvRise { from { opacity: 0; translate: 0 16px; } }
+/* Scrolling on, the vortex opens out and fades as screen 2 rises. */
+@supports (animation-timeline: view()) {
+  .mvHero { view-timeline: --mvHero block; }
+  .mvVortex { animation: mvAway linear both; animation-timeline: --mvHero; animation-range: exit 0% exit 80%; }
+  @keyframes mvAway { to { opacity: 0; scale: 1.15; } }
+}
+@media (max-width: 1280px) { .mvHero { --mv-scale: .84; } }
+@media (prefers-reduced-motion: reduce) {
+  .mvSpin, .mvFace, .mvCenter, .mvVortex { animation: none; }
+}
 .obsHomeStage {
   position: relative; flex: 0 0 auto; min-height: clamp(460px, 66vh, 640px); overflow: hidden; border-radius: var(--radius-xl);
   background: radial-gradient(70% 90% at 78% 70%, color-mix(in srgb, var(--accent-solid) 7%, transparent), transparent 70%), linear-gradient(180deg, var(--glass-shine), transparent 36%), var(--glass-soft);
@@ -258,7 +328,7 @@ body:has(.overlay) .musicShell { z-index: 0; }
 .obsHomeHello { position: relative; z-index: 2; max-width: 600px; padding: 46px 52px 0; pointer-events: none; }
 .obsHomeHello > * { pointer-events: auto; }
 .obsHomeHello h1 { margin: 0; font: 600 clamp(34px, 3.3vw, 48px)/1.1 var(--font-sans); letter-spacing: -.02em; color: var(--text); }
-.obsHomeHello p { max-width: 30em; margin: 16px 0 0; font-size: 15px; line-height: 1.7; color: var(--text-soft); }
+.obsHomeHello p { max-width: 30em; margin: 16px 0 0; font-size: 15px; line-height: 1.7; color: var(--text-soft); text-wrap: pretty; }
 .obsHomeActions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 28px; }
 .obsAction {
   height: 42px; padding: 0 20px; border-radius: 999px; border: 1px solid var(--glass-edge-strong);
@@ -1181,6 +1251,10 @@ body:has(.overlay) .musicShell { z-index: 0; }
 .obsApp .tacMobile .moduleHeading h2 { font-size: 26px; }
 
 /* Command center: greeting, then the terrain in its own band, then the readouts. */
+.obsApp .tacMobile .mvHero { --mv-scale: .5; height: 64svh; min-height: 440px; }
+.obsApp .tacMobile .mvGreeting { font-size: 34px; }
+.obsApp .tacMobile .mvSummary { font-size: 14.5px; }
+.obsApp .tacMobile .mvCue { bottom: 10px; }
 .obsApp .tacMobile .obsHomeStage { display: flex; flex-direction: column; min-height: 0; border-radius: 26px; }
 .obsApp .tacMobile .obsHomeHello { max-width: none; padding: 24px 20px 0; }
 .obsApp .tacMobile .obsHomeHello h1 { font-size: 30px; }
