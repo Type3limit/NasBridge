@@ -142,7 +142,7 @@ npm run deploy:stop:linux
 
 - Nginx 的 `gzip on` 默认不足以压缩 JS/CSS。可在本站 HTTPS `server` 块中引入 `deploy/nginx/frontend-assets.conf` 的规则（上游端口按实际配置调整），然后执行 `sudo nginx -t && sudo systemctl reload nginx`。已有同类规则时请合并，避免重复 location。Nginx 1.24 可用 `listen 443 ssl http2;` 开启 HTTP/2。
 - 带内容哈希的 `/assets/` 文件缓存一年；HTML 保持重新验证，发布时先上传新资源再替换 HTML，并保留旧哈希资源供已打开的页面使用。
-- 前端保留 Rollup 自动分包，避免把全部第三方库塞进一个 `vendor` 包。聊天、预览、播放器和 3D 引擎按需加载；全局背景使用工业场景与轻量 CSS 动效，减少动画偏好会关闭动效。字体使用本机回退，不依赖 Google Fonts。
+- 前端保留 Rollup 自动分包，避免把全部第三方库塞进一个 `vendor` 包。聊天、预览、播放器和 3D 引擎按需加载；全局背景是一层流动的光场（设备性能够时用 WebGL 绘制，否则用静态渐变；客厅大屏始终用静态渐变），减少动画偏好会关闭动效。拉丁字母和数字用随站点自托管的 Instrument Sans 与 Instrument Serif（woff2，共约 50 KB），中文用系统字体，不依赖 Google Fonts。
 - 直接由 Node 托管时，`server/src/frontend.js` 也提供静态资源 gzip 和缓存策略，位于 API 路由之后。验证：`node scripts/test-frontend-serving.mjs`。
 - 2026-10-14 线上性能优化使用线上最新源码构建；本机其他功能改动未整体覆盖到线上。服务器备份位于 `/home/ubuntu/NasBridge/.deploy-backups/performance-20261014-final/`，含前端归档和此前 Nginx 配置。
 

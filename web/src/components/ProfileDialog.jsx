@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button, Caption1, Field, Input, Subtitle1, Text, Textarea } from "@fluentui/react-components";
 import { AddRegular, DismissRegular, SaveRegular } from "@fluentui/react-icons";
 import AvatarFace from "./AvatarFace";
+import { HoloCard } from "../fx/Glyphs";
 
 const MAX_AVATAR_FILE_BYTES = 4 * 1024 * 1024;
 
@@ -66,6 +67,7 @@ export default function ProfileDialog({ open, user, p2p, saving, onClose, onSave
 
         <div className="profileDialogStack">
           <div className="profileAvatarRow">
+            <HoloCard className="fxBadge">
             <AvatarFace
               className="profileAvatarLarge"
               displayName={draft.displayName || user.displayName}
@@ -81,6 +83,7 @@ export default function ProfileDialog({ open, user, p2p, saving, onClose, onSave
               <Caption1>{user.role === "admin" ? "管理员" : "成员"}</Caption1>
               <Caption1>{draft.avatarFile ? `已选择：${draft.avatarFile.name}` : "未选择新头像时保留当前头像"}</Caption1>
             </div>
+            </HoloCard>
             <input ref={fileInputRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" className="hiddenInput" onChange={handleAvatarPick} />
             <Button className="dialogActionButton" icon={<AddRegular />} onClick={() => fileInputRef.current?.click()}>上传本地头像</Button>
           </div>

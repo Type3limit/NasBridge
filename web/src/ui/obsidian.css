@@ -1,0 +1,1134 @@
+/* NAS Bridge / Obsidian — app shell and modules. The app loads it; so does
+   the living room, whose anime mode is the app's anime module (4f is written
+   for both: :is(.obsApp, .lrAnimeContent)).
+   Loaded after the older layers (styles, industrial, tactical, fx), which
+   still do the layout work; this file replaces the look. Shared material, type and
+   interaction live in obsidian-base.css; colours in tactical-tokens.css.
+
+   Glass budget: a real backdrop blur only on the big regions (module slab,
+   top bar pills, dock, toasts, popovers). Anything inside a slab (cards, rows,
+   inputs, bubbles) is tint + rim: inside a blurred slab a second blur only
+   sees the slab, never the light field, so it would cost and show nothing.
+   Nothing that wraps a slab may animate opacity, filter, mask or clip-path,
+   or the slabs lose the field behind them for the duration.
+
+   1. Shell   2. Toasts and boot   3. Panels   4. Command center
+   4b. Explorer   4c. Transfers   4d. Chat   4e. Terminals   4f. TV and anime
+   5. Jukebox   6. Fun feed   6b. Sign-in   7. Phone   8. Keyframes, reduced motion */
+
+/* ---------- 1. Shell ---------- */
+/* A bounded column, as before: the top bar, then the canvas takes the rest
+   and each module sizes itself inside it (windowed lists, the chat composer
+   and video stages need a definite height). The command center is the one
+   page that scrolls as a whole. The dock floats in the canvas's foot. */
+.obsApp { position: relative; z-index: 1; display: flex; flex-direction: column; height: 100vh; height: 100dvh; min-height: 0; padding: 0; overflow: hidden; background: transparent; }
+.obsApp .appShell.obsShell { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; padding: 0; overflow: hidden; background: transparent; border: 0; border-radius: 0; box-shadow: none; }
+
+.obsTopbar {
+  position: relative; z-index: 40; flex: 0 0 auto;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 16px;
+  padding: 14px 28px 10px;
+}
+
+.obsCapsule {
+  justify-self: center; display: inline-flex; align-items: center; height: 40px; padding: 0 18px 0 16px;
+  border-radius: 999px; color: var(--text-soft); font-size: 13px; white-space: nowrap;
+  background: linear-gradient(180deg, var(--glass-shine), transparent 60%), var(--glass-strong);
+  -webkit-backdrop-filter: blur(24px) saturate(1.6); backdrop-filter: blur(24px) saturate(1.6);
+  border: 1px solid var(--glass-edge); box-shadow: inset 0 1px 0 var(--glass-shine), 0 10px 30px rgba(0, 0, 0, .22);
+}
+.obsCapsule > * + * { margin-left: 14px; padding-left: 14px; border-left: 1px solid var(--stroke); }
+.obsCapsule > .obsCapsuleNodes { margin-left: 10px; padding-left: 0; border-left: 0; }
+.obsCapsuleDot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-faint); }
+.obsCapsule.live .obsCapsuleDot { background: var(--success); box-shadow: 0 0 0 3px color-mix(in srgb, var(--success) 22%, transparent), 0 0 12px var(--success); animation: obsBreath 2.8s ease-in-out infinite; }
+.obsCapsuleNodes b { color: var(--text); font-weight: 650; font-size: 14px; }
+.obsCapsuleNodes span { color: var(--text-faint); }
+.obsCapsuleNote { min-width: 8.5em; color: var(--text); }
+.obsCapsuleClock { color: var(--text); font-weight: 600; letter-spacing: .02em; }
+.obsCapsuleWarn { color: var(--danger); font-weight: 600; }
+/* Below ~1200px the rotating note would push into the top actions; the node count and clock stay. */
+@media (max-width: 1200px) { .obsCapsuleNote { display: none; } }
+
+.obsTopActions {
+  justify-self: end; display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 999px;
+  background: var(--glass); -webkit-backdrop-filter: blur(20px) saturate(1.5); backdrop-filter: blur(20px) saturate(1.5);
+  border: 1px solid var(--glass-edge); box-shadow: inset 0 1px 0 var(--glass-shine);
+}
+.obsTopActions .iconActionButton, .obsTopActions .themeSwitch {
+  display: grid; place-items: center; width: 36px; height: 36px; min-width: 0; min-height: 0; padding: 0;
+  border: 0; border-radius: 999px; background-color: transparent; color: var(--text-soft); box-shadow: none; clip-path: none;
+}
+.obsTopActions .iconActionButton:hover, .obsTopActions .themeSwitch:hover { background-color: var(--glass-hover); color: var(--text); }
+.obsTopActions .iconActionButton svg, .obsTopActions .themeSwitch svg { width: 18px; height: 18px; }
+.obsTopActions .profileTrigger.obsProfile {
+  display: flex; align-items: center; gap: 8px; height: 36px; margin-left: 4px; padding: 0 14px 0 3px;
+  border: 0; border-radius: 999px; background-color: var(--glass-soft); color: var(--text);
+}
+.obsTopActions .profileTrigger.obsProfile:hover { background-color: var(--glass-hover); }
+.obsTopActions .profileTriggerAvatar { width: 30px; height: 30px; border-radius: 50%; overflow: hidden; }
+.obsTopActions .profileTriggerText { display: flex; flex-direction: column; line-height: 1.1; }
+.obsTopActions .profileTriggerText .fui-Text { font-size: 13px; font-weight: 600; }
+.obsTopActions .profileTriggerText .fui-Caption1 { font-size: 11px; color: var(--text-faint); }
+/* The trace that runs round a busy button follows its shape. */
+.obsApp .fxTrace::after, .obsApp .fxBeam::after { border-radius: inherit; }
+.obsApp .fxTrace::after { background: conic-gradient(from var(--fx-sweep), transparent 0 64%, var(--prism-c) 76%, var(--prism-m) 88%, var(--brand) 96%, transparent 100%); }
+
+.obsApp .mainCanvas.obsCanvas { position: relative; z-index: 1; display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; min-height: 0; padding: 6px 28px 104px; overflow: hidden; background: transparent; }
+.obsStage { position: relative; display: flex; flex-direction: column; flex: 1 1 auto; width: 100%; max-width: 1600px; min-width: 0; min-height: 0; margin: 0 auto; animation: obsRise .7s var(--ease-out) backwards; }
+.obsApp .mainCanvas.obsCanvas[data-module="overview"] { overflow-x: hidden; overflow-y: auto; padding-bottom: 0; scrollbar-gutter: stable; }
+.obsApp .obsCanvas[data-module="overview"] > .obsStage { flex: 0 0 auto; }
+.obsApp .workspacePage { animation: none; }
+.obsSweep { position: absolute; inset: 0; z-index: 30; overflow: hidden; pointer-events: none; border-radius: var(--radius-xl); }
+.obsSweep::before {
+  content: ""; position: absolute; top: -10%; bottom: -10%; left: -45%; width: 34%; opacity: 0;
+  background: linear-gradient(100deg, transparent, color-mix(in srgb, var(--prism-c) 16%, transparent), color-mix(in srgb, var(--prism-v) 18%, transparent), color-mix(in srgb, var(--prism-m) 16%, transparent), color-mix(in srgb, var(--prism-g) 18%, transparent), transparent);
+  transform: skewX(-16deg); filter: blur(6px);
+  animation: obsSweep 1.05s .06s var(--ease-out) backwards;
+}
+.obsApp .obsCanvas[data-module="overview"] .obsSweep { bottom: auto; height: min(100%, 100dvh); }
+
+/* Dock */
+.obsDock { position: fixed; left: 50%; bottom: 18px; z-index: 60; translate: -50% 0; max-width: calc(100vw - 32px); }
+.obsDockList {
+  position: relative; display: flex; align-items: center; padding: 6px; border-radius: 26px; overflow-x: auto; scrollbar-width: none;
+  background: linear-gradient(180deg, var(--glass-shine), transparent 55%), var(--glass-strong);
+  -webkit-backdrop-filter: blur(28px) saturate(1.7); backdrop-filter: blur(28px) saturate(1.7);
+  border: 1px solid var(--glass-edge); box-shadow: inset 0 1px 0 var(--glass-shine), 0 18px 50px rgba(0, 0, 0, .38);
+}
+.obsDockList::-webkit-scrollbar { display: none; }
+:root[data-theme="light"] .obsDockList { box-shadow: inset 0 1px 0 var(--glass-shine), 0 18px 44px rgba(40, 44, 80, .16); }
+.obsDockSlot { display: flex; align-items: center; flex: 0 0 auto; }
+.obsDockItem {
+  position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px;
+  min-width: 66px; height: 58px; padding: 6px 10px 7px; border: 0; border-radius: 20px; background: transparent;
+  color: var(--text-soft); cursor: pointer;
+}
+.obsDockItem:hover { color: var(--text); }
+.obsDockIcon {
+  display: grid; place-items: center; width: 26px; height: 26px; transform-origin: 50% 100%;
+  scale: var(--mag, 1); translate: 0 calc((var(--mag, 1) - 1) * -14px);
+  transition: scale .24s var(--ease-out), translate .24s var(--ease-out), color .2s ease, filter .3s ease;
+}
+.obsDockIcon svg { width: 22px; height: 22px; }
+.obsDockLabel { font-size: 11.5px; font-weight: 550; letter-spacing: .02em; white-space: nowrap; }
+.obsDockItem.active { color: var(--text); }
+.obsDockItem.active .obsDockIcon { color: var(--brand); filter: drop-shadow(0 0 8px var(--amber-glow)); }
+.obsDockLens {
+  position: absolute; top: 6px; bottom: 6px; left: 0; border-radius: 20px; pointer-events: none;
+  background: radial-gradient(120% 90% at 50% 115%, color-mix(in srgb, var(--accent-solid) 38%, transparent), transparent 62%), var(--glass-hover);
+  border: 1px solid var(--glass-edge-strong); box-shadow: inset 0 1px 0 var(--glass-shine), 0 6px 16px rgba(0, 0, 0, .2);
+  transition: transform .55s var(--ease-spring), width .55s var(--ease-spring);
+}
+.obsDockSplit { width: 1px; height: 34px; margin: 0 6px; background: var(--stroke-strong); }
+.obsDockBadge {
+  position: absolute; top: 3px; right: 9px; display: grid; place-items: center; min-width: 17px; height: 17px; padding: 0 5px;
+  border-radius: 999px; background: var(--accent-solid); color: var(--on-accent); font-size: 10.5px; font-weight: 700;
+  box-shadow: 0 0 10px var(--amber-glow);
+}
+@media (max-width: 1180px) {
+  .obsDockItem { min-width: 58px; padding: 6px 7px 7px; }
+  .obsDockLabel { font-size: 11px; }
+}
+
+/* Filing numbers: at the foot of the command center (and on the sign-in page). */
+.obsLegal { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 18px; font-size: 12px; line-height: 1.5; }
+.obsLegal a { color: var(--text-faint); text-decoration: none; }
+.obsLegal a:hover { color: var(--text-soft); text-decoration: underline; }
+
+/* ---------- 2. Toasts and boot ---------- */
+/* Toasts drop out of the status capsule. */
+:is(.obsApp, .obsAccess) .toastViewport {
+  position: fixed; top: 60px; left: 50%; right: auto; bottom: auto; z-index: 90; translate: -50% 0;
+  display: grid; align-content: start; gap: 8px; width: min(440px, calc(100vw - 32px)); pointer-events: none;
+}
+/* tactical.css pins toasts above the old music dock from the bottom. */
+body:has(.musicDock) :is(.obsApp, .obsAccess) .toastViewport { bottom: auto; }
+:is(.obsApp, .obsAccess) .toastItem {
+  pointer-events: auto; border-radius: 20px; border: 1px solid var(--glass-edge); color: var(--text);
+  background: linear-gradient(180deg, var(--glass-shine), transparent 50%), var(--glass-strong);
+  -webkit-backdrop-filter: blur(26px) saturate(1.6); backdrop-filter: blur(26px) saturate(1.6);
+  box-shadow: inset 0 1px 0 var(--glass-shine), var(--shadow-md); clip-path: none;
+  transform-origin: 50% 0; animation: obsToastDrop .55s var(--ease-spring) backwards;
+}
+:is(.obsApp, .obsAccess) .toastItem .toastClose { border-radius: 999px; }
+:is(.obsApp, .obsAccess) .toastItem { border-left: 1px solid var(--glass-edge) !important; }
+
+/* Dialogs sit above the dock, in their old order among themselves. Toasts now
+   drop from the top, so the space the old layout reserved for them at the
+   foot of a dialog goes back to the dialog. */
+.obsApp .overlay { z-index: 70; padding: 24px; }
+.obsApp .overlay.previewOverlay { z-index: 66; }
+.obsApp .overlay.dialogOverlayRaised { z-index: 75; }
+.obsApp .overlay.dialogOverlayTop { z-index: 85; }
+body:has(.obsApp .toastViewport) .overlay { padding-bottom: 24px; }
+body:has(.obsApp .toastViewport) .overlay .modalWindow { max-height: min(90dvh, 900px); }
+body:has(.obsApp .toastViewport) .previewOverlay .previewModal { height: min(90vh, 90dvh); }
+body:has(.obsApp .toastViewport) .previewOverlay .previewModal.pageFillActive { height: 100dvh; }
+/* The jukebox lives outside the app; while a dialog is up it drops beneath it. */
+body:has(.overlay) .musicShell { z-index: 0; }
+
+/* Once per session: the bridge glyph and the wordmark light up over the field. */
+.obsBoot {
+  position: fixed; inset: 0; z-index: 2000; display: grid; place-items: center;
+  background: radial-gradient(50% 42% at 50% 46%, color-mix(in srgb, var(--accent-solid) 14%, transparent), transparent 70%), var(--field-base);
+  transition: opacity .52s var(--ease-out), visibility .52s;
+}
+.obsBoot.leave { opacity: 0; visibility: hidden; }
+.obsBootCore { display: flex; flex-direction: column; align-items: center; gap: 16px; transition: transform .52s var(--ease-out); }
+.obsBoot.leave .obsBootCore { transform: scale(1.06); }
+.obsBootGlyph { width: 72px; height: 72px; color: var(--text); animation: obsBootGlyph 1s var(--ease-spring) backwards; }
+.obsBootTitle { font-size: 48px; line-height: 1; color: var(--text); animation: obsBootTitle .9s .12s var(--ease-out) backwards; }
+.obsBootLine { display: block; width: 200px; height: 2px; border-radius: 2px; background: var(--prism); transform-origin: 50% 50%; animation: obsBootLine 1.1s .2s var(--ease-out) backwards; }
+.obsBootNote { font-size: 13px; color: var(--text-soft); animation: obsFadeIn .6s .55s ease backwards; }
+
+/* ---------- 3. Panels and page headers ---------- */
+/* Inside the app the old opaque surfaces become tints, so every inner block
+   (cards, rows, side panes) reads as a layer of the same glass. Portaled
+   popovers and dialogs sit outside .obsApp and keep the solid values. */
+.obsApp {
+  --surface: rgba(255, 255, 255, .035); --surface-strong: rgba(255, 255, 255, .06);
+  --surface-muted: rgba(255, 255, 255, .025); --surface-hover: rgba(255, 255, 255, .075);
+  --tac-panel: transparent;
+}
+:root[data-theme="light"] .obsApp {
+  --surface: rgba(255, 255, 255, .46); --surface-strong: rgba(255, 255, 255, .72);
+  --surface-muted: rgba(255, 255, 255, .3); --surface-hover: rgba(255, 255, 255, .64);
+}
+/* Sticky bars over scrolling content keep a frosted, nearly solid face. */
+:is(.obsApp, .lrAnimeContent) .animeDetailHeader { background: var(--glass-strong); -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4); }
+/* Each module's main panel becomes a glass slab; inner rows stay clear. */
+.obsApp .workspacePageCard, .obsApp .explorerShell, .obsApp .chatRoomShell, .obsApp .tvWorkspacePage, .obsApp .animePage {
+  background: linear-gradient(180deg, var(--glass-shine), transparent 30%), var(--glass);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.5); backdrop-filter: blur(var(--glass-blur)) saturate(1.5);
+  border: 1px solid var(--glass-edge); border-radius: var(--radius-xl);
+  box-shadow: inset 0 1px 0 var(--glass-shine), var(--glass-depth); clip-path: none; overflow: hidden;
+}
+.obsApp .workspacePageCard[data-code]::after, .obsApp .workspacePageCard[data-code]::before { content: none; display: none; }
+.obsApp .workspacePageHeader, .obsApp .explorerTop { padding: 30px 36px 22px; border-bottom: 1px solid var(--stroke); background: transparent; }
+.obsApp .workspacePageTitleBlock > .fui-Subtitle1, .obsApp .explorerTitleBlock > .fui-Subtitle1 {
+  font: 650 30px/1.15 var(--font-sans) !important; letter-spacing: -.01em; color: var(--text);
+}
+.obsApp .workspacePageTitleBlock > .fui-Caption1, .obsApp .explorerTitleBlock > .fui-Caption1 { margin-top: 6px; font-size: 14px; color: var(--text-soft); }
+
+/* ---------- 4. Command center ---------- */
+.obsHome { gap: 18px; padding-bottom: 28px; }
+.obsHomeStage {
+  position: relative; flex: 0 0 auto; min-height: clamp(460px, 66vh, 640px); overflow: hidden; border-radius: var(--radius-xl);
+  background: radial-gradient(70% 90% at 78% 70%, color-mix(in srgb, var(--accent-solid) 7%, transparent), transparent 70%), linear-gradient(180deg, var(--glass-shine), transparent 36%), var(--glass-soft);
+  -webkit-backdrop-filter: blur(18px) saturate(1.45); backdrop-filter: blur(18px) saturate(1.45);
+  border: 1px solid var(--glass-edge); box-shadow: inset 0 1px 0 var(--glass-shine), var(--glass-depth);
+}
+.obsHomeStage::before {
+  content: ""; position: absolute; inset: 0; z-index: 3; pointer-events: none; border-radius: inherit; padding: 1px; opacity: .5;
+  background: linear-gradient(115deg, var(--prism-c), transparent 22%, transparent 70%, var(--prism-m) 86%, var(--prism-g));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); mask-composite: exclude;
+}
+.obsHomeTerrain.fxTerrain { inset: 0 0 64px; }
+.obsHomeHello { position: relative; z-index: 2; max-width: 600px; padding: 46px 52px 0; pointer-events: none; }
+.obsHomeHello > * { pointer-events: auto; }
+.obsHomeHello h1 { margin: 0; font: 600 clamp(34px, 3.3vw, 48px)/1.1 var(--font-sans); letter-spacing: -.02em; color: var(--text); }
+.obsHomeHello p { max-width: 30em; margin: 16px 0 0; font-size: 15px; line-height: 1.7; color: var(--text-soft); }
+.obsHomeActions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 28px; }
+.obsAction {
+  height: 42px; padding: 0 20px; border-radius: 999px; border: 1px solid var(--glass-edge-strong);
+  background-color: var(--glass-soft); color: var(--text); font: 600 14px var(--font-sans); cursor: pointer;
+}
+.obsAction:hover { background-color: var(--glass-hover); border-color: var(--stroke-strong); }
+.obsAction.primary { border-color: transparent; background-color: var(--accent-solid); color: var(--on-accent); box-shadow: 0 10px 28px -6px color-mix(in srgb, var(--accent-solid) 60%, transparent); }
+.obsAction.primary:hover { background-color: var(--accent-strong, #ff9a1f); border-color: transparent; }
+.obsReadouts {
+  position: absolute; left: 14px; right: 14px; bottom: 14px; z-index: 2; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0; padding: 18px 0 16px; border-radius: 22px;
+  background: linear-gradient(180deg, var(--glass-shine), transparent 70%), var(--glass);
+  -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4);
+  border: 1px solid var(--glass-edge); box-shadow: inset 0 1px 0 var(--glass-shine);
+}
+.obsReadouts > div { display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: 6px; min-width: 0; padding: 0 30px; border-left: 1px solid var(--stroke); }
+.obsReadouts > div:first-child { border-left: 0; }
+.obsReadouts dt { font-size: 13px; color: var(--text-soft); }
+.obsReadouts dd { display: flex; align-items: baseline; margin: 0; font-size: 56px; line-height: 1; color: var(--text); }
+.obsReadouts dd small { margin-left: 4px; font: 500 20px var(--font-serif); color: var(--text-faint); }
+/* Terrain pins: glass tags; online nodes carry the amber signal. */
+.fxTerrain .fxPin .fxPinLabel { padding: 5px 11px; border: 1px solid var(--glass-edge-strong); border-radius: 999px; background: var(--glass-strong); color: var(--text); font: 600 12px/1.2 var(--font-sans); letter-spacing: 0; box-shadow: 0 6px 18px rgba(0, 0, 0, .2); }
+.fxTerrain .fxPin.online .fxPinLabel { border-color: color-mix(in srgb, var(--brand) 55%, transparent); }
+.fxTerrain .fxPin:hover .fxPinLabel, .fxTerrain .fxPin:focus-visible .fxPinLabel { border-color: transparent; background: var(--accent-solid); color: var(--on-accent); }
+.fxTerrain .fxPin .fxPinStem { background: linear-gradient(var(--text-faint), transparent); }
+.fxTerrain .fxPin.online .fxPinStem { background: linear-gradient(var(--brand), transparent); }
+.fxTerrain .fxPin .fxPinHead { width: 9px; height: 9px; border-radius: 50%; transform: none; background: var(--text-faint); }
+.fxTerrain .fxPin.online .fxPinHead { background: var(--brand); box-shadow: 0 0 0 4px color-mix(in srgb, var(--brand) 22%, transparent), 0 0 14px var(--amber-glow); }
+
+/* Stations: one chip per module, lit with the colour that module's light field takes. */
+.obsStations { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 12px; }
+.obsStation {
+  --hue: var(--brand);
+  display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 78px; padding: 14px 16px; text-align: left;
+  border: 1px solid var(--glass-edge); border-radius: 20px; color: var(--text); cursor: pointer;
+  background-color: var(--glass); background-image: linear-gradient(180deg, var(--glass-shine), transparent 60%);
+  box-shadow: inset 0 1px 0 var(--glass-shine), 0 12px 30px -14px rgba(0, 0, 0, .5);
+}
+.obsStation:hover { border-color: color-mix(in srgb, var(--hue) 45%, transparent); }
+.obsStation[data-station="explorer"] { --hue: #8f7bff; }
+.obsStation[data-station="chat"] { --hue: var(--prism-m); }
+.obsStation[data-station="terminals"] { --hue: var(--prism-c); }
+.obsStation[data-station="transfers"] { --hue: var(--brand); }
+.obsStation[data-station="shares"] { --hue: var(--prism-g); }
+.obsStation[data-station="tv"] { --hue: #ff6b7a; }
+.obsStation[data-station="anime"] { --hue: #ff8ad8; }
+:root[data-theme="light"] .obsStation[data-station="explorer"] { --hue: #6a4fe0; }
+:root[data-theme="light"] .obsStation[data-station="tv"] { --hue: #d4364f; }
+:root[data-theme="light"] .obsStation[data-station="anime"] { --hue: #c23a92; }
+.obsStationIcon {
+  display: grid; place-items: center; flex: 0 0 auto; width: 42px; height: 42px; border-radius: 14px; color: var(--hue);
+  background: radial-gradient(circle at 50% 120%, color-mix(in srgb, var(--hue) 34%, transparent), transparent 70%), color-mix(in srgb, var(--hue) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--hue) 26%, transparent);
+}
+.obsStationIcon svg { width: 21px; height: 21px; }
+.obsStationText { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.obsStationText strong { overflow: hidden; font-size: 15px; font-weight: 620; white-space: nowrap; text-overflow: ellipsis; }
+.obsStationText > span { overflow: hidden; font-size: 12.5px; color: var(--text-soft); white-space: nowrap; text-overflow: ellipsis; }
+
+.obsHomeGrid { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr); gap: 18px; align-items: stretch; }
+.obsNodes, .obsApp .tacMusicBoard {
+  position: relative; display: flex; flex-direction: column; min-width: 0; padding: 22px 26px 24px;
+  border: 1px solid var(--glass-edge); border-radius: var(--radius-xl);
+  background: linear-gradient(180deg, var(--glass-shine), transparent 34%), var(--glass);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.5); backdrop-filter: blur(var(--glass-blur)) saturate(1.5);
+  box-shadow: inset 0 1px 0 var(--glass-shine), var(--glass-depth);
+}
+.obsNodes header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding-bottom: 14px; }
+.obsNodes h2 { margin: 0; font-size: 17px; font-weight: 650; }
+.obsNodes header span { font-size: 13px; color: var(--text-soft); }
+.obsNodes ul { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.obsNodes li button {
+  display: grid; grid-template-columns: 10px minmax(0, 1fr) auto auto; align-items: center; gap: 12px; width: 100%; padding: 11px 12px;
+  border: 0; border-radius: 14px; background: transparent; color: var(--text); text-align: left; cursor: pointer;
+}
+.obsNodes li button:hover { background: var(--glass-hover); }
+.obsNodes li strong { overflow: hidden; font-size: 14px; font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
+.obsNodes li span { font-size: 12.5px; color: var(--text-soft); }
+.obsNodes li time { font-size: 12.5px; color: var(--text-faint); }
+.obsDot { display: block; width: 8px; height: 8px; border-radius: 50%; background: var(--text-faint); }
+.obsDot.online { background: var(--success); box-shadow: 0 0 10px color-mix(in srgb, var(--success) 70%, transparent); }
+.obsDot.disabled { background: var(--warning); }
+.obsEmptyLine { margin: 8px 0 0; font-size: 14px; color: var(--text-soft); }
+.obsHomeLegal { padding: 18px 0 112px; }
+
+/* Jukebox board on the command center */
+.obsApp .tacMusicBoard { grid-column: auto; animation: none; }
+.obsApp .tacMusicBoard header { align-items: center; padding-bottom: 16px; border-bottom: 1px solid var(--stroke); }
+.tacMusicHeading { display: flex; align-items: baseline; gap: 10px; margin: 0 auto 0 0; font-size: 17px; font-weight: 650; color: var(--text); }
+.tacMusicHeading span { font-size: 13px; font-weight: 500; color: var(--text-soft); }
+.obsApp .tacMusicRequest { height: 34px; padding: 0 18px; border-radius: 999px; background: var(--accent-solid); color: var(--on-accent); font: 650 13px var(--font-sans); letter-spacing: .02em; }
+.obsApp .tacMusicNow img, .obsApp .tacMusicCover { border-radius: 16px; border: 1px solid var(--glass-edge); box-shadow: 0 10px 26px -10px rgba(0, 0, 0, .55); }
+.obsApp .tacMusicBoard.playing .tacMusicNow img { animation: obsBreathScale 4s ease-in-out infinite; }
+.obsApp .tacMusicNowText strong { font: 650 22px/1.25 var(--font-sans); letter-spacing: -.01em; }
+.obsApp .tacMusicProgress { height: 4px; border-radius: 4px; background: linear-gradient(90deg, transparent var(--music-progress, 0%), var(--stroke) var(--music-progress, 0%)), var(--prism); }
+.obsApp .tacMusicControls button { height: 34px; border-radius: 999px; border-color: var(--glass-edge-strong); background: var(--glass-soft); font: 600 13px var(--font-sans); }
+.obsApp .tacMusicControls button:hover:not(:disabled) { border-color: var(--brand); }
+.obsApp .tacMusicListTitle { font: 600 12.5px var(--font-sans); letter-spacing: 0; color: var(--text-soft); }
+.obsApp .tacMusicList li { border-bottom-color: var(--stroke); }
+.obsApp .tacMusicList li::before { font: 500 15px var(--font-serif); color: var(--brand); content: counter(music); }
+.obsApp .tacMusicList li strong { font: 600 14px var(--font-sans); }
+
+@media (max-width: 1280px) {
+  .obsStations { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .obsHomeGrid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 1100px) {
+  .obsReadouts { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 16px; }
+  .obsReadouts > div:nth-child(3) { border-left: 0; }
+  .obsReadouts dd { font-size: 44px; }
+  .obsHomeTerrain.fxTerrain { inset: 0 0 150px; }
+}
+
+/* Older layers pin transform: none on cards and rows; anything marked to tilt still tilts. */
+.obsApp [data-fx-tilt], .obsApp [data-fx-tilt]:hover {
+  transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  transition: transform .5s var(--ease-out), scale .34s var(--ease-spring), border-color .3s ease, box-shadow .3s ease, background-color .2s ease, opacity .3s ease;
+}
+.obsApp [data-fx-tilt].fxTilting { transition: transform .12s linear, scale .34s var(--ease-spring), border-color .3s ease, box-shadow .3s ease, background-color .2s ease, opacity .3s ease; }
+/* ---------- 4b. Explorer ---------- */
+/* Title and view switch on one line, the path as chips below. */
+.obsApp .explorerTop.tacExplorerBar {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "title tools" "path path";
+  align-items: center; gap: 16px 20px; padding: 28px 32px 18px;
+}
+.obsApp .tacExplorerBar .explorerTitleBlock { grid-area: title; position: static !important; width: auto; height: auto; overflow: visible; clip: auto; }
+.obsApp .tacExplorerBar .explorerTitleBlock > .fui-Caption1 { display: none; }
+.obsApp .tacExplorerBar .explorerToolbar { grid-area: tools; }
+.obsApp .tacExplorerBar .explorerPathBar { grid-area: path; display: flex; align-items: center; justify-content: flex-start; gap: 10px; }
+.obsApp .tacExplorerBar .explorerPathActions { order: -1; flex: 0 0 auto; }
+.obsApp .tacExplorerBar .explorerPathActions .fui-Caption1 { display: none; }
+.obsApp .tacExplorerBar .pathBackButton { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 1px solid var(--glass-edge-strong); border-radius: 50%; background: var(--glass-soft); color: var(--text); }
+.obsApp .tacExplorerBar .pathBackButton:hover:not(:disabled) { background: var(--glass-hover); }
+.obsApp .tacExplorerBar .pathBackButton:disabled { opacity: .3; }
+.obsApp .explorerBreadcrumbs { display: flex; align-items: center; gap: 2px; }
+.obsApp .explorerCrumbItem { display: flex; align-items: center; gap: 2px; }
+.obsApp .explorerCrumbButton { height: 32px; padding: 0 14px; border: 1px solid transparent; border-radius: 999px; background: transparent; color: var(--text-soft); font: 550 14px var(--font-sans); letter-spacing: 0; box-shadow: none; }
+.obsApp .explorerCrumbButton:hover { background: var(--glass-hover); color: var(--text); }
+.obsApp .explorerCrumbButton.current { border-color: var(--glass-edge-strong); background: var(--glass-soft); color: var(--text); box-shadow: none; }
+.obsApp .explorerCrumbIcon { width: 14px; color: var(--text-faint); }
+.obsApp .tacExplorerBar .toolbarControlGroup { gap: 8px; padding: 0; border: 0; background: transparent; }
+.obsApp .tacExplorerBar .explorerToolbarButton, .obsApp .tacExplorerBar .filterToggleButton {
+  width: 40px; height: 40px; min-width: 40px; border: 1px solid var(--glass-edge); border-radius: 50%; background-color: var(--glass-soft); color: var(--text-soft);
+}
+.obsApp .tacExplorerBar .explorerToolbarButton:hover, .obsApp .tacExplorerBar .filterToggleButton:hover { background-color: var(--glass-hover); color: var(--text); }
+.obsApp .tacExplorerBar .filterToggleButton.active { border-color: transparent; background-color: var(--accent-solid); color: var(--on-accent); }
+.obsSegment { display: inline-flex; gap: 2px; padding: 4px; border: 1px solid var(--glass-edge); border-radius: 999px; background: var(--glass-soft); box-shadow: inset 0 1px 3px rgba(0, 0, 0, .22); }
+.obsSegmentItem { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 14px; border: 0; border-radius: 999px; background: transparent; color: var(--text-soft); font: 600 13px var(--font-sans); white-space: nowrap; cursor: pointer; }
+.obsSegmentItem svg { width: 16px; height: 16px; }
+.obsSegmentItem:hover { background: var(--glass-hover); color: var(--text); }
+.obsSegmentItem.active { background: var(--accent-solid); color: var(--on-accent); box-shadow: 0 6px 16px -6px color-mix(in srgb, var(--accent-solid) 70%, transparent); }
+.obsApp .filterPanelShell { margin: 0 32px 8px; border: 1px solid var(--glass-edge); border-radius: 20px; background: var(--surface); box-shadow: none; }
+.obsApp .filterPanelShell::before { display: none; }
+
+/* Cards: tinted glass that leans toward the pointer, with a holographic sheen following it. */
+.obsApp .fileGrid { grid-template-columns: repeat(auto-fill, minmax(224px, 1fr)); gap: 18px; padding: 8px 32px 32px; }
+.obsApp .fileGrid .gridItem { animation: obsCardIn .55s var(--ease-out) backwards; }
+.obsApp .gridItem.tacFileCard, .obsApp .gridItem.uploadGridItem {
+  border: 1px solid var(--glass-edge); border-radius: 22px; clip-path: none; overflow: hidden;
+  background: linear-gradient(180deg, var(--glass-shine), transparent 42%), var(--surface);
+  box-shadow: inset 0 1px 0 var(--glass-shine), 0 16px 34px -20px rgba(0, 0, 0, .7);
+}
+.obsApp .fileGrid .gridItem[data-fx-tilt], .obsApp .fileGrid .gridItem[data-fx-tilt]:hover {
+  transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  transition: transform .5s var(--ease-out), border-color .3s ease, box-shadow .3s ease, background-color .2s ease;
+}
+.obsApp .fileGrid .gridItem[data-fx-tilt].fxTilting { transition: transform .12s linear, border-color .3s ease, box-shadow .3s ease; }
+.obsApp .gridItem.tacFileCard:hover { border-color: var(--glass-edge-strong); background: linear-gradient(180deg, var(--glass-shine), transparent 42%), var(--surface-hover); box-shadow: inset 0 1px 0 var(--glass-shine), 0 26px 50px -22px rgba(0, 0, 0, .75); }
+.obsApp .gridItem.tacFileCard:hover .gridName { color: var(--text); }
+.obsApp .gridItem.tacFileCard::after {
+  content: ""; position: absolute; inset: 0; z-index: 4; width: auto; height: auto; border-radius: inherit; pointer-events: none; opacity: 0;
+  background:
+    radial-gradient(240px circle at var(--gx, 50%) var(--gy, 40%), rgba(255, 255, 255, .14), transparent 62%),
+    linear-gradient(115deg, transparent 34%, color-mix(in srgb, var(--prism-c) 16%, transparent) 44%, color-mix(in srgb, var(--prism-m) 15%, transparent) 52%, color-mix(in srgb, var(--prism-g) 14%, transparent) 60%, transparent 70%) var(--gx, 50%) var(--gy, 50%) / 260% 260% no-repeat;
+  transition: opacity .35s ease;
+}
+.obsApp .gridItem.tacFileCard:hover::after { opacity: 1; }
+:root[data-theme="light"] .obsApp .gridItem.tacFileCard::after {
+  background:
+    radial-gradient(240px circle at var(--gx, 50%) var(--gy, 40%), rgba(255, 255, 255, .55), transparent 62%),
+    linear-gradient(115deg, transparent 34%, color-mix(in srgb, var(--prism-c) 12%, transparent) 44%, color-mix(in srgb, var(--prism-m) 10%, transparent) 52%, color-mix(in srgb, var(--prism-g) 12%, transparent) 60%, transparent 70%) var(--gx, 50%) var(--gy, 50%) / 260% 260% no-repeat;
+}
+.obsApp .tacFileCard .fileVisualShell, .obsApp .tacFileCard > .gridThumb { aspect-ratio: 16 / 10; height: auto; margin: 8px 8px 0; overflow: hidden; border: 0; border-radius: 15px; }
+.obsApp .tacFileCard .fileVisualShell .gridThumb { border-radius: 15px; }
+.obsApp .tacFileCard .thumbImg { border-radius: 15px; }
+.obsApp .tacFileCard .selectToggle { top: 14px; right: 14px; left: auto; width: 30px; height: 30px; }
+.obsApp .selectToggleFrame { border-radius: 50%; border-color: rgba(255, 255, 255, .72); background: rgba(10, 11, 18, .38); }
+.obsApp .selectToggle.active .selectToggleFrame { border-color: transparent; background: var(--accent-solid); }
+.obsApp .selectToggle.active .selectToggleMark { border-color: var(--on-accent); }
+.obsApp .tacCardInfo { gap: 5px; padding: 12px 16px 0; }
+.obsApp .tacFileCard .gridName { font: 600 15px/1.3 var(--font-sans); }
+.obsApp .tacFileCard .gridMetaLine { font: 12.5px/1.4 var(--font-sans); color: var(--text-faint); }
+.obsApp .tacFileCard .gridMetaLine .tacNum { color: var(--text-soft); font-family: inherit; }
+.obsApp .tacCardFoot { padding: 10px 12px 12px 14px; }
+.obsApp .tacCardKeys { gap: 6px; border: 0; background: transparent; }
+.obsApp .tacKey { height: 32px; padding: 0 14px; border: 1px solid var(--glass-edge-strong); border-radius: 999px; background: var(--glass-soft); color: var(--text); font: 600 12.5px var(--font-sans); letter-spacing: 0; }
+.obsApp .tacKey + .tacKey { border-left: 1px solid var(--glass-edge-strong); }
+.obsApp .tacKeyMore { width: 32px; padding: 0; }
+.obsApp .tacKey:hover { background: var(--glass-hover); }
+.obsApp .tacKey:active, .obsApp .tacKey.active { border-color: transparent; background: var(--accent-solid); color: var(--on-accent); }
+.obsApp .tacStrip { padding: 0; border: 0; background: transparent; }
+.obsApp .tacFileCard .tacStrip { top: calc(8px + (100cqw - 16px) / 1.6 - 50px); left: 14px; right: 14px; bottom: auto; }
+.obsApp .tacStrip .fileActionTray {
+  gap: 2px; padding: 4px; border: 1px solid var(--glass-edge-strong); border-radius: 999px; background: var(--glass-strong);
+  -webkit-backdrop-filter: blur(16px) saturate(1.5); backdrop-filter: blur(16px) saturate(1.5); box-shadow: 0 10px 24px -10px rgba(0, 0, 0, .6);
+}
+.obsApp .tacStrip .actionChip { width: 32px; min-width: 32px; height: 32px; border: 0; border-radius: 50%; }
+.obsApp .tacStrip .actionChip.danger { border: 0; }
+.obsApp .tacStrip .actionChip:active, .obsApp .tacStrip .actionChip.active { background: var(--accent-solid); color: var(--on-accent); }
+.obsApp .thumbTagPill { border-radius: 999px; }
+/* No thumbnail: a glass orb in the colour of the file's kind. */
+.obsApp .fileTypeVisual { --hue: #8f7bff; position: relative; display: grid; place-items: center; align-content: center; gap: 10px; width: 100%; height: 100%; background: radial-gradient(80% 90% at 50% 105%, color-mix(in srgb, var(--hue) 24%, transparent), transparent 70%), var(--surface-muted); }
+.obsApp .fileTypeVisual.video { --hue: var(--prism-m); }
+.obsApp .fileTypeVisual.image { --hue: var(--prism-g); }
+.obsApp .fileTypeVisual.audio { --hue: var(--prism-c); }
+.obsApp .fileTypeVisual .obsOrb { --orb: 62px; }
+.obsApp .fileTypeVisual .fileVisualLabel { display: block; font-size: 12px; color: var(--text-soft); }
+.obsApp .tacFileCard:hover .fileTypeVisual .obsOrb { transform: translateY(-3px) scale(1.04); }
+.obsApp .folderThumbFallback { background: radial-gradient(80% 90% at 50% 105%, color-mix(in srgb, var(--brand) 26%, transparent), transparent 70%), var(--surface-muted); }
+.obsApp .folderCoverIcon { color: var(--brand); filter: drop-shadow(0 6px 14px var(--amber-glow)); }
+.obsApp .tacFileCard .folderCoverIconLarge { font-size: 46px; }
+/* Uploads in the grid: a running prism where the thumbnail will be. */
+.obsApp .gridItem.uploadGridItem { display: flex; flex-direction: column; gap: 4px; padding: 8px 8px 14px; }
+.obsApp .uploadGridItem .thumbFallback {
+  aspect-ratio: 16 / 10; height: auto; margin-bottom: 8px; border: 0; border-radius: 15px; color: var(--text); font: 600 13px var(--font-sans);
+  background: linear-gradient(110deg, color-mix(in srgb, var(--prism-c) 18%, transparent), color-mix(in srgb, var(--prism-m) 18%, transparent), color-mix(in srgb, var(--prism-g) 18%, transparent), color-mix(in srgb, var(--prism-c) 18%, transparent)) 0 0 / 300% 100%, var(--surface-muted);
+  animation: obsShimmer 3s linear infinite;
+}
+.obsApp .uploadGridItem > :not(.thumbFallback):not(.uploadGridCancel) { margin-inline: 8px; }
+.obsApp .uploadGridItem .gridName { font: 600 15px/1.3 var(--font-sans); }
+.obsApp .uploadGridItem .uploadProgressBar { width: auto; margin-block: 4px; }
+.obsApp .gridItem.uploadGridItem { position: relative; }
+.obsApp .uploadGridCancel { position: absolute; z-index: 1; top: 16px; right: 16px; width: 30px; height: 30px; border-radius: 50%; }
+.obsApp .uploadProgressBar { height: 4px; overflow: hidden; border: 0; border-radius: 4px; background: var(--stroke); }
+.obsApp .uploadProgressInner { height: 100%; border-radius: 4px; background: var(--prism); }
+
+/* List mode keeps the 88px rows and 8px gap the windowing assumes. */
+.obsApp .fileList:not(.fileGridScroller) { padding: 8px 32px 24px; }
+.obsApp .fileList .fileRow { border: 1px solid var(--glass-edge); border-radius: 18px; background: var(--surface); }
+.obsApp .fileList .fileRow:hover { border-color: var(--glass-edge-strong); background: var(--surface-hover); }
+.obsApp .fileList .fileRow .thumbShell, .obsApp .fileList .fileRow .thumbButton { overflow: hidden; border-radius: 12px; }
+.obsApp .fileList .fileRow .fileName { font: 600 15px var(--font-sans); }
+.obsApp .fileList .fileRow .fileSub { font: 12px var(--font-sans); color: var(--text-faint); }
+.obsApp .fileList .fileRow .fileTypeVisual .obsOrb { --orb: 36px; }
+.obsApp .fileList .fileRow .fileTypeVisual .fileVisualLabel { display: none; }
+.obsApp .uploadList .fileRow { border-radius: 18px; }
+.obsApp .uploadList .uploadInlineCancel {
+  display: grid; place-items: center; width: 34px; min-width: 34px; height: 34px; padding: 0;
+  border: 1px solid var(--glass-edge-strong); border-radius: 50%; background: var(--glass-soft); color: var(--text-soft);
+}
+.obsApp .uploadList .uploadInlineCancel:hover { border-color: color-mix(in srgb, var(--danger) 55%, transparent); background: var(--danger-bg); color: var(--danger); }
+
+/* Sphere gallery: glass frames instead of prints. */
+.obsApp .fxGlobeView .fxSphereFace { padding: 4px; border: 1px solid var(--glass-edge-strong); border-radius: 12px; background: var(--glass-strong); }
+.obsApp .fxGlobeView .fxSphereFace img { border-radius: 9px; }
+.obsApp .fxGlobeEmpty { align-items: center; text-align: center; color: var(--text-soft); border: 1px solid var(--glass-edge); border-radius: 22px; background: color-mix(in srgb, var(--text) 4%, transparent); }
+.obsApp .fxGlobeEmpty.loading p::before {
+  content: ""; display: block; width: 28px; height: 28px; margin: 0 auto 14px; border-radius: 50%;
+  background: conic-gradient(from 0deg, transparent, var(--prism-c), var(--prism-m), var(--brand));
+  -webkit-mask: radial-gradient(closest-side, transparent 70%, #000 72%); mask: radial-gradient(closest-side, transparent 70%, #000 72%);
+  animation: obsSpin 1.1s linear infinite;
+}
+.obsApp .fxGlobeBack { border-radius: 999px; border-color: var(--glass-edge-strong); background: var(--glass-soft); font: 600 13px var(--font-sans); letter-spacing: 0; }
+
+/* ---------- 4c. Transfers ---------- */
+.obsTransferHero { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 24px; min-height: 150px; margin: 18px 32px 6px; padding: 26px 32px; overflow: hidden; border: 1px solid var(--glass-edge); border-radius: 24px; background: var(--surface); }
+.obsTransferLanes { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-evenly; padding: 14px 0; pointer-events: none; opacity: .55; -webkit-mask: linear-gradient(90deg, transparent 0 34%, #000 58%); mask: linear-gradient(90deg, transparent 0 34%, #000 58%); }
+.obsTransferLanes i { display: block; height: 1px; background: linear-gradient(90deg, transparent, var(--stroke-strong) 20%, var(--stroke-strong) 80%, transparent); }
+.obsTransferHero.running .obsTransferLanes i {
+  background: linear-gradient(90deg, transparent 0 40%, var(--prism-c) 46%, var(--prism-m) 50%, var(--brand) 54%, transparent 60% 100%) -100% 0 / 220% 100% no-repeat, linear-gradient(90deg, transparent, var(--stroke) 20%, var(--stroke) 80%, transparent);
+  animation: obsLane 2.6s linear infinite;
+}
+.obsTransferHero.running .obsTransferLanes i:nth-child(2) { animation-delay: -.9s; animation-duration: 3.1s; }
+.obsTransferHero.running .obsTransferLanes i:nth-child(3) { animation-delay: -1.7s; animation-duration: 2.3s; }
+.obsTransferHero.running .obsTransferLanes i:nth-child(4) { animation-delay: -.4s; animation-duration: 3.4s; }
+.obsTransferHero.running .obsTransferLanes i:nth-child(5) { animation-delay: -2.1s; animation-duration: 2.8s; }
+.obsTransferCopy { position: relative; }
+.obsTransferCopy h3 { margin: 0; font: 650 28px/1.2 var(--font-sans); letter-spacing: -.01em; color: var(--text); }
+.obsTransferCopy p { margin: 8px 0 0; font-size: 14px; color: var(--text-soft); }
+.obsTransferStats { position: relative; display: flex; gap: 10px; margin: 0; }
+.obsTransferStats > div { display: flex; flex-direction: column-reverse; align-items: center; gap: 4px; min-width: 104px; padding: 12px 18px; border: 1px solid var(--glass-edge); border-radius: 18px; background: var(--glass-soft); }
+.obsTransferStats dt { font-size: 12.5px; color: var(--text-soft); }
+.obsTransferStats dd { margin: 0; font-size: 46px; line-height: 1; color: var(--text); }
+
+.obsApp .explorerTop.tacExplorerBar, .obsApp .uploadList, .obsApp .filterPanelShell { flex: 0 0 auto; }
+.obsApp .uploadList { display: flex; flex-direction: column; gap: 8px; padding: 8px 32px 0; }
+.obsApp .uploadList .thumbFallback { border-radius: 12px; background: linear-gradient(110deg, color-mix(in srgb, var(--prism-c) 18%, transparent), color-mix(in srgb, var(--prism-m) 18%, transparent), color-mix(in srgb, var(--prism-g) 18%, transparent)) 0 0 / 300% 100%, var(--surface-muted); color: var(--text); font: 600 12px var(--font-sans); }
+.obsApp .selectToggleFrame { flex: 0 0 auto; width: 22px; height: 22px; }
+
+/* Rows shared by transfers, shares and admin: separate glass capsules, not ruled lines. */
+.obsApp .workspaceList, .obsApp .adminList { display: flex; flex-direction: column; flex-wrap: nowrap; gap: 12px; padding: 18px 32px 32px; overflow-y: auto; min-height: 0; flex: 1 1 auto; margin-bottom: 0; background: transparent; }
+.obsApp .workspaceList > *, .obsApp .adminList > * { flex: 0 0 auto; }
+.obsApp .miniListRow, .obsApp .simpleRow {
+  border: 1px solid var(--glass-edge); border-radius: 20px; padding: 18px 22px;
+  background: linear-gradient(180deg, var(--glass-shine), transparent 50%), var(--surface);
+  box-shadow: inset 0 1px 0 var(--glass-shine);
+}
+.obsApp .miniListRow:hover, .obsApp .simpleRow:hover { border-color: var(--glass-edge-strong); background: linear-gradient(180deg, var(--glass-shine), transparent 50%), var(--surface-hover); }
+.obsApp .miniListRow:hover .miniListTitle, .obsApp .simpleRow:hover .fileName { color: var(--text); }
+.obsApp .miniListTitle, .obsApp .simpleRow .fileName { font: 600 16px/1.3 var(--font-sans); color: var(--text); }
+.obsApp .simpleRow .fileSub, .obsApp .miniListRow .fui-Caption1 { font: 12.5px/1.5 var(--font-sans); color: var(--text-faint); }
+.obsApp .iconActionButton.queueIconButton, .obsApp .iconActionButton.shareManagerIconButton {
+  display: grid; place-items: center; width: 36px; height: 36px; min-width: 36px; padding: 0; border: 1px solid var(--glass-edge-strong); border-radius: 50%; background-color: var(--glass-soft); color: var(--text-soft); clip-path: none;
+}
+.obsApp .iconActionButton.queueIconButton:hover, .obsApp .iconActionButton.shareManagerIconButton:hover { background-color: var(--glass-hover); color: var(--text); }
+.obsApp .iconActionButton.danger:hover { border-color: color-mix(in srgb, var(--danger) 50%, transparent); background-color: var(--danger-bg); color: var(--danger); }
+.obsApp .tacTag { height: 24px; padding: 0 10px; gap: 6px; border: 1px solid var(--stroke-strong); border-radius: 999px; font: 600 12px var(--font-sans); letter-spacing: 0; color: var(--text-soft); }
+.obsApp .tacTag::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: .8; }
+.obsApp .tacTag.ok { border-color: color-mix(in srgb, var(--success) 45%, transparent); background: var(--success-bg); color: var(--success); }
+.obsApp .fxBeam::after { background: conic-gradient(from var(--fx-sweep), transparent 0 62%, var(--prism-c) 78%, var(--prism-m) 89%, var(--brand) 96%, transparent 100%); }
+
+/* Transfer rows */
+.obsApp .transferQueueRow { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 18px; padding: 20px 22px 18px 26px; }
+.obsApp .transferQueueHeader { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.obsApp .transferQueueTitleBlock { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.obsApp .transferQueueBadges { display: flex; align-items: baseline; gap: 12px; }
+.obsQueueState { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px; border-radius: 999px; font: 600 12px var(--font-sans); color: var(--success); background: var(--success-bg); }
+.obsQueueState.download { color: var(--prism-c); background: color-mix(in srgb, var(--prism-c) 13%, transparent); }
+.obsQueueState::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; animation: obsBreath 1.8s ease-in-out infinite; }
+.obsQueuePct { font-size: 34px; line-height: 1; color: var(--text); }
+.obsApp .transferQueueFacts { display: flex; flex-wrap: wrap; gap: 0; margin-top: 10px; }
+.obsApp .transferQueueFacts .fui-Caption1 { color: var(--text-soft); font-size: 13px; }
+.obsApp .transferQueueFacts .fui-Caption1 + .fui-Caption1::before { content: "·"; margin: 0 8px; color: var(--text-faint); }
+.obsApp .transferQueueFacts.detail { margin-top: 4px; }
+.obsApp .transferQueueFacts.detail .fui-Caption1 { font-size: 12px; color: var(--text-faint); }
+.obsApp .obsQueueBar { position: relative; height: 6px; margin-top: 14px; overflow: visible; border-radius: 6px; background: var(--stroke); }
+.obsApp .obsQueueBar .uploadProgressInner { position: relative; border-radius: 6px; background: var(--prism); box-shadow: 0 0 14px -2px color-mix(in srgb, var(--prism-m) 60%, transparent); transition: width .6s var(--ease-out); }
+.obsApp .obsQueueBar .uploadProgressInner::after { content: ""; position: absolute; right: -2px; top: 50%; width: 12px; height: 12px; border-radius: 50%; translate: 0 -50%; background: #fff; box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 45%, transparent), 0 0 16px var(--amber-glow); }
+
+/* Share tickets: a stub with the actions behind a perforated edge, notched top and bottom. */
+.obsApp .shareMiniList { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 520px), 1fr)); align-content: start; gap: 16px; }
+.obsApp .shareManagerRow {
+  --stub: 150px;
+  position: relative; display: grid; grid-template-columns: 64px minmax(0, 1fr) var(--stub); align-items: center; gap: 18px; padding: 20px 0 20px 20px; overflow: hidden;
+  -webkit-mask: radial-gradient(circle 11px at calc(100% - var(--stub)) 0, #0000 98%, #000) top / 100% 51% no-repeat, radial-gradient(circle 11px at calc(100% - var(--stub)) 100%, #0000 98%, #000) bottom / 100% 51% no-repeat;
+  mask: radial-gradient(circle 11px at calc(100% - var(--stub)) 0, #0000 98%, #000) top / 100% 51% no-repeat, radial-gradient(circle 11px at calc(100% - var(--stub)) 100%, #0000 98%, #000) bottom / 100% 51% no-repeat;
+}
+.obsApp .shareManagerRow::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .35s ease;
+  background: linear-gradient(115deg, transparent 32%, color-mix(in srgb, var(--prism-c) 14%, transparent) 44%, color-mix(in srgb, var(--prism-m) 13%, transparent) 52%, color-mix(in srgb, var(--prism-g) 13%, transparent) 60%, transparent 72%) var(--gx, 50%) var(--gy, 50%) / 260% 260% no-repeat;
+}
+.obsApp .shareManagerRow:hover::after { opacity: 1; }
+.obsApp .shareManagerRow.revoked { opacity: .62; }
+.obsApp .shareManagerRow .shareManagerArtwork { display: grid; width: 64px; height: 64px; }
+.obsApp .shareManagerArtwork .obsOrb { --orb: 56px; }
+.obsApp .shareManagerTitleRow { gap: 10px; }
+.obsApp .shareManagerPath { font-size: 12.5px; color: var(--text-soft); }
+.obsApp .shareManagerActions { display: flex; align-items: center; justify-content: center; gap: 8px; align-self: stretch; margin: -20px 0; padding: 0 12px; border-left: 2px dashed var(--stroke-strong); }
+
+/* Admin: people and nodes */
+.obsApp .obsPersonRow { display: grid; grid-template-columns: 44px minmax(0, 1fr); align-items: center; gap: 16px; }
+.obsInitial { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; color: var(--on-accent); font: 650 18px var(--font-sans); background: radial-gradient(circle at 30% 25%, rgba(255, 255, 255, .45), transparent 45%), linear-gradient(135deg, var(--prism-g), var(--brand)); }
+.obsRolePill { display: inline-flex; align-items: center; height: 22px; margin-left: 10px; padding: 0 9px; border: 1px solid var(--stroke-strong); border-radius: 999px; font: 600 11.5px var(--font-sans); color: var(--text-soft); vertical-align: 2px; }
+.obsRolePill.admin { border-color: color-mix(in srgb, var(--brand) 50%, transparent); background: var(--accent-bg); color: var(--brand); }
+.obsApp .terminalAdminCard { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; align-items: center; gap: 16px; }
+.obsApp .terminalAdminCard .terminalAdminArtwork { position: static; display: grid; width: 52px; height: 52px; }
+.obsApp .terminalAdminArtwork .obsOrb { --orb: 48px; }
+.obsApp .terminalAdminCard .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.obsApp .adminList > .terminalAdminCard { flex: 0 0 auto; min-height: 0; padding: 18px 22px; }
+.obsApp .adminList > .syncGroupsPanel { flex: 0 0 auto; order: 1; }
+.obsApp :is(.workspacePageActions, .chatRoomMinimalMeta) .fui-Badge { height: 26px; padding: 0 11px; font-size: 12px; }
+.obsApp .workspacePageHeader, .obsApp .obsTransferHero { flex: 0 0 auto; }
+
+/* Sync groups (admin): the same glass vocabulary as the rows around it. */
+.obsApp .syncGroupsPanel, .obsApp .syncGroupsCard { border: 1px solid var(--glass-edge); border-radius: 22px; background: var(--surface); color: var(--text); }
+.obsApp .syncGroupsPanel { margin: 8px 0 0; padding: 24px 26px; }
+.obsApp .syncGroupsCard { border-radius: 18px; }
+.obsApp .syncGroupsPanel h2 { font: 650 20px var(--font-sans); }
+.obsApp .syncGroupsPanel h3 { font: 650 16px var(--font-sans); }
+.obsApp .syncGroupsForm, .obsApp .syncGroupsFeedback { border: 1px solid var(--glass-edge); border-radius: 18px; background: var(--surface-muted); }
+.obsApp .syncGroupsPanel input:not([type="checkbox"]), .obsApp .syncGroupsPanel select { height: 38px; padding: 0 14px; border: 1px solid var(--glass-edge-strong); border-radius: 12px; background: var(--glass-soft); color: var(--text); }
+.obsApp .syncGroupsMember { border: 1px solid var(--glass-edge); border-radius: 14px; background: var(--glass-soft); }
+.obsApp .syncGroupsPanel input[type="checkbox"] { accent-color: var(--brand); }
+.obsApp .syncGroupsPanel button { height: 36px; padding: 0 16px; border: 1px solid var(--glass-edge-strong); border-radius: 999px; background: var(--glass-soft); color: var(--text); font: 600 13px var(--font-sans); }
+.obsApp .syncGroupsPanel button:hover:not(:disabled) { background: var(--glass-hover); }
+.obsApp .syncGroupsPanel button[type="submit"] { border-color: transparent; background: var(--accent-solid); color: var(--on-accent); }
+.obsApp .syncGroupsPanel button:disabled { opacity: .45; }
+.obsApp .terminalAdminCard > div:first-of-type { min-height: 0; padding-left: 0; }
+.obsApp .terminalAdminCard .fileName { font-size: 16px; }
+.obsApp .terminalAdminCard .fileSub { font-size: 12.5px; line-height: 1.5; }
+.obsApp .terminalAdminCard .row { margin-top: 0; padding-top: 0; border-top: 0; }
+.obsApp .terminalAdminCard .row .fui-Button { min-height: 34px; }
+
+/* ---------- 4d. Chat ---------- */
+.obsApp .chatRoomHeader { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 24px 32px 18px; border-bottom: 1px solid var(--glass-edge); }
+.obsApp .chatRoomMinimalMeta { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+.obsApp .chatRoomMinimalMeta > .fui-Caption1 { font-size: 13px; color: var(--text-soft); }
+.obsApp .chatNodeSelect { gap: 6px; height: 34px; padding: 0 4px 0 14px; border: 1px solid var(--glass-edge-strong); border-radius: 999px; background: var(--glass-soft); font: 13px var(--font-sans); }
+.obsApp .chatNodeSelect.compact { height: 36px; }
+.obsApp .chatNodeLabel { color: var(--text-faint); font-size: 12.5px; white-space: nowrap; }
+.obsApp .chatNodeSelect select { padding: 0 10px 0 2px; border-radius: 999px; font-weight: 600; }
+.obsApp .chatNodeSelect select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.obsApp .chatRoomBody { grid-template-columns: minmax(0, 1fr) 260px; }
+.obsApp .chatTimelinePanel, .obsApp .chatTimeline { border: 0; background: transparent; }
+.obsApp .chatTimeline { gap: 12px; padding: 24px 32px 28px; }
+.obsApp .chatDayDivider span, .obsApp .chatLoadHint { border-color: var(--glass-edge); background: var(--glass-soft); color: var(--text-soft); font-size: 12px; }
+.obsApp .chatMessageAvatar { border-radius: 50%; }
+
+/* Bubbles: others in clear glass, mine in amber glass, bots with a prism rim. */
+.obsApp .chatMessageCard {
+  gap: 4px; padding: 10px 16px 12px; border: 1px solid var(--glass-edge); border-radius: 22px 22px 22px 8px;
+  background: var(--surface-strong); box-shadow: inset 0 1px 0 var(--glass-shine);
+}
+.obsApp .chatMessageRow.mine .chatMessageCard {
+  border-color: color-mix(in srgb, var(--brand) 42%, transparent); border-radius: 22px 22px 8px 22px;
+  background: linear-gradient(150deg, color-mix(in srgb, var(--brand) 30%, transparent), color-mix(in srgb, var(--brand) 12%, transparent));
+}
+:root[data-theme="light"] .obsApp .chatMessageRow.mine .chatMessageCard { background: linear-gradient(150deg, color-mix(in srgb, var(--brand) 24%, #fff), color-mix(in srgb, var(--brand) 10%, #fff)); }
+.obsApp .chatMessageRow.bot .chatMessageCard { border-color: transparent; border-radius: 22px 22px 22px 8px; background: linear-gradient(160deg, color-mix(in srgb, var(--prism-c) 10%, transparent), color-mix(in srgb, var(--prism-m) 8%, transparent)), var(--surface-strong); }
+.obsApp .chatMessageRow.bot .chatMessageCard::before {
+  content: ""; position: absolute; inset: -1px; padding: 1px; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(120deg, var(--prism-c), var(--prism-m) 55%, var(--brand));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+.obsApp .chatMessageCard.selected { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
+.obsApp .chatMessageMetaMain .fui-Text { font: 600 13px var(--font-sans); color: var(--text); }
+.obsApp .chatMessageMetaMain .fui-Caption1 { font-size: 11.5px; color: var(--text-faint); }
+.obsApp .chatMessageText { font-size: 15px; line-height: 1.6; }
+
+/* Side panel: plain readouts, the room's orb at the foot. */
+.obsApp .chatSignalPanel { gap: 0; padding: 26px 24px 20px; border-left: 1px solid var(--glass-edge); background: transparent; }
+.obsApp .chatSignalPanel h3 { margin: 0 0 12px; font: 650 17px var(--font-sans); color: var(--text); }
+.obsApp .chatSignalReadout { flex-direction: row; align-items: baseline; justify-content: space-between; gap: 12px; padding: 14px 0; border-top: 1px solid var(--glass-edge); }
+.obsApp .chatSignalReadout span { font-size: 13px; color: var(--text-soft); }
+.obsApp .chatSignalReadout strong { font: 400 34px/1 var(--font-serif); letter-spacing: -.01em; color: var(--text); }
+.obsApp .chatSignalReadout:first-of-type strong { font: 600 14px/1.4 var(--font-sans); }
+.obsApp .chatSignalHost { gap: 2px; padding: 14px 0 0; border-top: 1px solid var(--glass-edge); font-size: 14px; line-height: 1.5; color: var(--text); }
+.obsApp .chatSignalHostLabel { font-size: 12.5px; color: var(--text-faint); }
+.obsApp .chatSignalHostLabel:not(:first-child) { margin-top: 10px; }
+.obsApp .chatSignalArtwork { display: grid; place-items: center; height: auto; min-height: 0; margin-top: auto; padding: 18px 0 0; }
+.obsApp .chatSignalArtwork .obsOrb { --orb: 92px; }
+
+/* Composer: text and tools share one capsule; send sits at the far right. */
+.obsApp .chatComposerBar { padding: 6px 32px 24px; border-top: 0; background: transparent; }
+.obsApp .chatComposerPanel {
+  gap: 0; border: 1px solid var(--glass-edge-strong); border-radius: 26px; background: var(--surface-strong);
+  box-shadow: inset 0 1px 0 var(--glass-shine), 0 18px 40px -26px rgba(0, 0, 0, .8); transition: border-color .2s ease, box-shadow .2s ease;
+}
+.obsApp .chatComposerPanel:focus-within { border-color: color-mix(in srgb, var(--brand) 55%, transparent); box-shadow: inset 0 1px 0 var(--glass-shine), 0 0 0 4px color-mix(in srgb, var(--brand) 14%, transparent), 0 18px 40px -26px rgba(0, 0, 0, .8); }
+.obsApp .chatComposerBar.dragActive .chatComposerPanel { border-style: dashed; border-color: var(--prism-c); }
+.obsApp .chatComposerInputWrap, .obsApp .chatComposerInputWrap:focus-within { border: 0; border-radius: 26px 26px 0 0; background: transparent; box-shadow: none; }
+.obsApp .chatComposerInput { min-height: 58px; padding: 16px 20px 4px; border-radius: 26px 26px 0 0; background: transparent; font: 15px/1.55 var(--font-sans); }
+.obsApp .chatComposerInput::placeholder { color: var(--text-faint); }
+.obsApp .chatComposerInput:focus-visible { outline: none; }
+.obsApp .chatComposerPanelActions { display: flex; align-items: center; justify-content: flex-start; flex-wrap: wrap; gap: 6px; padding: 4px 10px 10px 12px; }
+.obsApp .chatComposerPanelActions .chatComposerIconButton { width: 36px; min-width: 36px; height: 36px; border: 1px solid transparent; border-radius: 50%; background: transparent; color: var(--text-soft); }
+.obsApp .chatComposerPanelActions .chatComposerIconButton:hover:not(:disabled) { background: var(--glass-hover); color: var(--text); }
+.obsApp .chatComposerPanelActions .chatComposerIconButton.send { width: 40px; min-width: 40px; height: 40px; margin-left: auto; background: var(--accent-solid); color: var(--on-accent); box-shadow: 0 8px 20px -8px color-mix(in srgb, var(--accent-solid) 80%, transparent);  clip-path: none;}
+.obsApp .chatComposerPanelActions .chatComposerIconButton.send:hover:not(:disabled) { background: var(--accent-solid); color: var(--on-accent); scale: 1.06; }
+.obsApp .chatComposerPanelActions .chatComposerIconButton.send:disabled { background: var(--glass-soft); color: var(--text-faint); box-shadow: none; }
+.obsApp .chatComposerPanelActions .chatComposerBotButton { height: 36px; border: 1px solid var(--glass-edge); border-radius: 999px; background: transparent; }
+.obsApp .chatComposerPanelActions .chatComposerBotButton:hover:not(:disabled), .obsApp .chatComposerPanelActions .chatComposerBotButton.active { background: var(--glass-hover); }
+.obsApp .chatComposerToolbar:empty { display: none; }
+
+/* ---------- 4e. Terminals ---------- */
+/* The core sits in a lens well on the left of the deck; readouts stand to its right. */
+.obsApp .fxInstruments { gap: 18px; padding: 22px 32px 32px; }
+.obsApp .workspacePageCard > .fxInstruments { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+/* The deck scrolls: its parts keep their height instead of squeezing into it. */
+.obsApp .fxInstruments > * { flex-shrink: 0; }
+.obsApp .fxCoreDeck { grid-template-columns: minmax(260px, 420px) minmax(0, 1fr); min-height: 0; padding: 10px; border: 1px solid var(--glass-edge); border-radius: 26px; background: var(--surface); color: var(--text); }
+.obsApp .fxGlassCore, .obsApp .fxCoreFallback { height: 252px; overflow: hidden; border: 0; border-radius: 18px; background: var(--field-base); box-shadow: inset 0 0 0 1px var(--glass-edge), inset 0 18px 40px -20px rgba(0, 0, 0, .6); }
+.obsApp .fxCoreFallback {
+  background:
+    radial-gradient(42% 52% at 50% 50%, color-mix(in srgb, var(--brand) 32%, transparent), transparent 72%),
+    radial-gradient(40% 50% at 24% 26%, color-mix(in srgb, var(--prism-c) 18%, transparent), transparent),
+    radial-gradient(45% 55% at 78% 76%, color-mix(in srgb, var(--prism-m) 16%, transparent), transparent),
+    var(--field-base);
+}
+.obsApp .fxCoreReadout { gap: 14px; padding: 22px 30px; }
+.obsApp .fxCoreKicker { font: 600 13px var(--font-sans); letter-spacing: 0; color: var(--text-soft); }
+.obsApp .fxCoreReadout > strong { gap: 10px; font: 400 92px/.9 var(--font-serif); letter-spacing: -.02em; color: var(--text); }
+.obsApp .fxCoreReadout > strong small { font: 400 34px var(--font-serif); color: var(--text-faint); }
+.obsApp .fxCoreReadout dl { gap: 10px; }
+.obsApp .fxCoreReadout dl > div { flex-direction: column-reverse; align-items: flex-start; gap: 2px; min-width: 92px; padding: 10px 16px; border: 1px solid var(--glass-edge); border-radius: 16px; background: var(--glass-soft); }
+.obsApp .fxCoreReadout dt { font: 12.5px var(--font-sans); letter-spacing: 0; color: var(--text-soft); }
+.obsApp .fxCoreReadout dd { font: 400 26px/1.1 var(--font-serif); color: var(--text); }
+.obsApp .fxCoreReadout p { font-size: 13px; color: var(--text-faint); }
+
+/* Node cards */
+.obsApp .fxChannels { grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
+.obsApp .fxChannel { overflow: hidden; border: 1px solid var(--glass-edge); border-radius: 24px; background: linear-gradient(180deg, var(--glass-shine), transparent 40%), var(--surface); box-shadow: inset 0 1px 0 var(--glass-shine); }
+.obsApp .fxChannel:hover { border-color: var(--glass-edge-strong); }
+.obsApp .fxChannel header { padding: 18px 20px 6px; border-bottom: 0; }
+.obsApp .fxChannel h3 { font: 650 17px var(--font-sans); }
+.obsApp .fxLamp { height: 26px; padding: 0 11px; gap: 6px; border: 1px solid var(--glass-edge); border-radius: 999px; background: var(--glass-soft); font: 600 12px var(--font-sans); }
+.obsApp .fxLamp i { width: 7px; height: 7px; border-radius: 50%; }
+.obsApp .fxChannel.online .fxLamp { border-color: transparent; background: var(--success-bg); color: var(--success); }
+.obsApp .fxChannel.online .fxLamp i { background: var(--success); box-shadow: 0 0 0 3px color-mix(in srgb, var(--success) 22%, transparent); animation: obsBreath 2.4s ease-in-out infinite; }
+.obsApp .fxChannel.disabled .fxLamp i { background: var(--danger); }
+.obsApp .fxChannelBody { gap: 6px 14px; padding: 10px 20px 4px; }
+.obsApp .fxKnob line { stroke: var(--stroke-strong); stroke-linecap: round; }
+.obsApp .fxKnob line.lit { stroke: var(--brand); }
+.obsApp .fxKnob .fxKnobBody { fill: var(--glass-soft); stroke: var(--glass-edge-strong); }
+.obsApp .fxKnob .fxKnobPointer { stroke-linecap: round; }
+.obsApp .fxKnob figcaption { font: 12px var(--font-sans); letter-spacing: 0; color: var(--text-faint); }
+.obsApp .fxKnob figcaption b { font: 600 12.5px var(--font-sans); }
+.obsApp .fxReadouts div { padding-bottom: 5px; border-bottom: 1px solid var(--glass-edge); }
+.obsApp .fxReadouts dt { font: 12.5px var(--font-sans); color: var(--text-faint); }
+.obsApp .fxReadouts dd { font: 600 13.5px var(--font-sans); }
+.obsApp .fxTrend { width: calc(100% - 40px); height: 52px; margin: 12px 20px 0; border: 0; border-radius: 12px; background: var(--surface-muted); }
+.obsApp .fxTrendArea { fill: color-mix(in srgb, var(--prism-m) 22%, transparent); opacity: 1; }
+.obsApp .fxTrendLine { stroke: var(--brand); stroke-width: 1.8; stroke-linejoin: round; }
+.obsApp .fxChannel footer { padding: 10px 20px 16px; font: 12px var(--font-sans); color: var(--text-faint); }
+.obsApp .fxInstrumentsEmpty { border-radius: 20px; }
+
+/* ---------- 4f. TV and anime ---------- */
+:is(.obsApp, .lrAnimeContent) .moduleHeading { padding: 30px 36px 22px; border-bottom: 1px solid var(--glass-edge); }
+:is(.obsApp, .lrAnimeContent) .moduleHeading h2 { margin: 0 0 6px; font: 650 30px/1.2 var(--font-sans); letter-spacing: -.01em; color: var(--text); }
+:is(.obsApp, .lrAnimeContent) .moduleHeading p { font-size: 14px; color: var(--text-soft); }
+
+/* TV: the machine-hall photo gives way to a soft prism glow behind the helix. */
+.obsApp .tvStreamRoot, .obsApp .tvPlayerArea { background: transparent; }
+.obsApp .tvPlayerArea::before { background: radial-gradient(55% 60% at 50% 48%, color-mix(in srgb, var(--prism-m) 11%, transparent), transparent 70%), radial-gradient(30% 34% at 50% 46%, color-mix(in srgb, var(--brand) 12%, transparent), transparent 70%); opacity: 1; }
+.obsApp .tvSidebar, .obsApp .tvSourcePanel, .obsApp .tvChannelList { border-color: var(--glass-edge); background: transparent; }
+.obsApp .tvSourceSelect, .obsApp .tvInput { height: 38px; border: 1px solid var(--glass-edge-strong); border-radius: 12px; background: var(--glass-soft); color: var(--text); }
+.obsApp :is(.tvIconBtn, .tvSidebarToggle) { border: 1px solid var(--glass-edge); border-radius: 50%; background: var(--glass-soft); }
+.obsApp .tvBtn { height: 32px; padding: 0 14px; border: 1px solid var(--glass-edge-strong); border-radius: 999px; background: var(--glass-soft); color: var(--text); font: 600 12.5px var(--font-sans); }
+.obsApp :is(.tvModeTab, .tvGroupHeader, .tvChannelItem, .tvSubSourceItem) { border-radius: 12px; }
+.obsApp .tvChannelLogo, .obsApp .tvChannelLogoPlaceholder { border-radius: 8px; }
+.obsApp .tvEmptyState { color: var(--text-soft); }
+.obsApp .tvStandbyArtwork .obsOrb { --orb: 120px; }
+.obsApp .tvNowPlaying { gap: 12px; border-top: 1px solid var(--glass-edge); background: transparent; }
+.obsApp .tvNowPlayingName { font: 650 16px var(--font-sans); }
+.obsApp .tvLiveBadge { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px; border: 0; border-radius: 999px; background: var(--danger-bg); color: var(--danger); font: 600 12px var(--font-sans); letter-spacing: 0; }
+.obsApp .tvLiveBadge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; animation: obsBreath 1.6s ease-in-out infinite; }
+.obsApp .tvVideo, .obsApp .tvPlayerWrapper { border-radius: 18px; }
+
+/* Anime: tabs as one segmented capsule; the tonight picker sits at its right. */
+:is(.obsApp, .lrAnimeContent) .animePageTabBar { align-items: center; gap: 10px; padding: 18px 36px 14px; border-bottom: 0; background: transparent; }
+:is(.obsApp, .lrAnimeContent) .animePageTab { height: 34px; margin: 0; padding: 0 16px; border: 1px solid transparent; border-radius: 999px; background: transparent; color: var(--text-soft); font: 600 13.5px var(--font-sans); }
+:is(.obsApp, .lrAnimeContent) .animePageTab:hover { background: var(--glass-hover); color: var(--text); }
+:is(.obsApp, .lrAnimeContent) .animePageTab.active { border-color: transparent; background: var(--accent-solid); color: var(--on-accent); }
+:is(.obsApp, .lrAnimeContent) .animePageTab.fxTonightButton { border-color: color-mix(in srgb, var(--brand) 45%, transparent); background: var(--accent-bg); color: var(--brand); }
+:is(.obsApp, .lrAnimeContent) .animeContent { padding: 6px 36px 32px; }
+:is(.obsApp, .lrAnimeContent) .animeDayBtn { height: 34px; padding: 0 14px; border: 1px solid var(--glass-edge); border-radius: 999px; background: var(--glass-soft); color: var(--text-soft); }
+:is(.obsApp, .lrAnimeContent) .animeDayBtn:hover { border-color: var(--glass-edge-strong); color: var(--text); }
+:is(.obsApp, .lrAnimeContent) .animeDayBtn.active { border-color: transparent; background: var(--accent-solid); color: var(--on-accent); }
+:is(.obsApp, .lrAnimeContent) .animeGrid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 16px; }
+:is(.obsApp, .lrAnimeContent) .animeCard { border: 1px solid var(--glass-edge); border-radius: 18px; background: var(--surface); }
+:is(.obsApp, .lrAnimeContent) .animeCard:hover { border-color: var(--glass-edge-strong); background: var(--surface-hover); box-shadow: 0 22px 44px -24px rgba(0, 0, 0, .8); transform: translateY(-3px); }
+:is(.obsApp, .lrAnimeContent) .animeCardPoster { margin: 6px 6px 0; border-radius: 13px; }
+:is(.obsApp, .lrAnimeContent) .animeCardScore { border: 0; border-radius: 999px; background: rgba(10, 11, 18, .62); color: #fff; }
+:is(.obsApp, .lrAnimeContent) .animeCardTitle { font: 600 14px/1.35 var(--font-sans); }
+:is(.obsApp, .lrAnimeContent) .animeCardMeta { font-size: 12px; color: var(--text-faint); }
+:is(.obsApp, .lrAnimeContent) :is(.animeCatalogChip, .animeSearchInput) { border-radius: 999px; }
+:is(.obsApp, .lrAnimeContent) .animeSearchInput { border-radius: 999px !important; }
+:is(.obsApp, .lrAnimeContent) .animeDetailPanel { border-left: 1px solid var(--glass-edge); background: var(--surface); }
+:is(.obsApp, .lrAnimeContent) .animeDetailHeader { border-bottom: 1px solid var(--glass-edge); }
+
+/* 放映厅: a lens well with an amber floor light; posters as rounded prints. */
+:is(.obsApp, .lrAnimeContent) .fxMood { height: 32px; border-color: var(--glass-edge); border-radius: 999px; background: var(--glass-soft); font: 600 13px var(--font-sans); }
+:is(.obsApp, .lrAnimeContent) .fxMood.active { border-color: transparent; background: var(--accent-solid); color: var(--on-accent); }
+:is(.obsApp, .lrAnimeContent) .fxHallStage {
+  border: 1px solid var(--glass-edge); border-radius: 24px;
+  background: radial-gradient(ellipse at 50% 96%, color-mix(in srgb, var(--brand) 26%, transparent), transparent 56%), radial-gradient(60% 50% at 50% 30%, color-mix(in srgb, var(--prism-v) 12%, transparent), transparent 70%), var(--field-base);
+  box-shadow: inset 0 18px 40px -24px rgba(0, 0, 0, .7);
+}
+:is(.obsApp, .lrAnimeContent) .fxPoster { overflow: hidden; border-radius: 12px; }
+:is(.obsApp, .lrAnimeContent) .fxPoster.front { border-color: transparent; box-shadow: 0 0 0 2px var(--brand), 0 26px 60px rgba(0, 0, 0, .6); }
+:is(.obsApp, .lrAnimeContent) .fxHallNav { border-top: 0; }
+:is(.obsApp, .lrAnimeContent) .fxHallNav span { font: 400 20px var(--font-serif); color: var(--text-soft); }
+:is(.obsApp, .lrAnimeContent) .fxHallNav button { width: 34px; height: 34px; border-color: var(--glass-edge-strong); border-radius: 50%; background: var(--glass-soft); color: var(--text); }
+:is(.obsApp, .lrAnimeContent) .fxHallInfo { border: 1px solid var(--glass-edge); border-radius: 24px; background: linear-gradient(180deg, var(--glass-shine), transparent 40%), var(--surface); }
+:is(.obsApp, .lrAnimeContent) .fxHallInfo h3 { font: 650 26px/1.25 var(--font-sans); }
+:is(.obsApp, .lrAnimeContent) .fxHallInfo dl > div { border: 1px solid var(--glass-edge); border-radius: 14px; background: var(--glass-soft); }
+:is(.obsApp, .lrAnimeContent) .fxHallInfo dt { font: 12px var(--font-sans); letter-spacing: 0; color: var(--text-faint); }
+:is(.obsApp, .lrAnimeContent) .fxHallInfo dd { font: 400 22px/1.15 var(--font-serif); }
+:is(.obsApp, .lrAnimeContent) .fxHallTags li { border-color: var(--glass-edge-strong); border-radius: 999px; }
+:is(.obsApp, .lrAnimeContent) .fxHallOpen, .fxTonightPrimary { border-radius: 999px; color: var(--on-accent); font: 600 14px var(--font-sans); }
+.fxTonightSecondary, .fxTonightClose, .fxGlobeBack { border-radius: 999px; font-family: var(--font-sans); }
+.fxTonightPanel { border-radius: 26px; }
+.fxTonightPanel h2 { font: 650 26px/1.2 var(--font-sans); }
+
+/* ---------- 5. Jukebox dock (portaled to <body>) ---------- */
+/* Same baseline as the navigation dock. Wide screens: a glass pill at the
+   bottom right. Narrower: a record that spins while music plays; a click
+   opens the deck. */
+@media (min-width: 761px) {
+  :root .musicShell { right: 24px; bottom: 18px; }
+  :root .musicDock {
+    grid-template-columns: 44px minmax(0, 1fr) auto auto; width: 400px; height: 64px; padding: 0 10px; gap: 10px;
+    border: 1px solid var(--glass-edge); border-radius: 999px; clip-path: none;
+    background: linear-gradient(180deg, var(--glass-shine), transparent 55%), var(--glass-strong);
+    -webkit-backdrop-filter: blur(28px) saturate(1.7); backdrop-filter: blur(28px) saturate(1.7);
+    box-shadow: inset 0 1px 0 var(--glass-shine), 0 18px 50px rgba(0, 0, 0, .38);
+  }
+  :root .musicDock .musicDockEq { display: none; }
+  :root .musicDockCover { width: 44px; height: 44px; border-radius: 50%; border-color: var(--glass-edge-strong); }
+  :root .musicDock.playing .musicDockCover { animation: obsSpin 9s linear infinite; }
+  :root .musicDockProgress { left: 24px; right: 24px; top: auto; bottom: -1px; height: 2px; border-radius: 2px; background: var(--prism); -webkit-mask: linear-gradient(90deg, #000 var(--music-progress, 0%), transparent var(--music-progress, 0%)); mask: linear-gradient(90deg, #000 var(--music-progress, 0%), transparent var(--music-progress, 0%)); }
+  :root .musicDockTitle { font: 600 14px/1.2 var(--font-sans); }
+  :root .musicDockButton { min-width: 36px; height: 36px; border: 0; border-radius: 999px; background-color: transparent; }
+  :root .musicDockButton:hover:not(:disabled) { background-color: var(--glass-hover); }
+  :root .musicDockOpen { height: 38px; padding: 0 8px 0 14px; border-radius: 999px; clip-path: none; background: var(--accent-solid); color: var(--on-accent); font: 650 13px var(--font-sans); letter-spacing: .02em; }
+  :root .musicDockCount { min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px; background: rgba(26, 18, 6, .85); color: var(--accent-solid); font: 700 11px/22px var(--font-sans); }
+  :root .musicDeck {
+    bottom: 80px; overflow: hidden; border: 1px solid var(--glass-edge); border-radius: 26px; clip-path: none;
+    background: linear-gradient(180deg, var(--glass-shine), transparent 30%), var(--glass-strong);
+    -webkit-backdrop-filter: blur(30px) saturate(1.7); backdrop-filter: blur(30px) saturate(1.7);
+    box-shadow: inset 0 1px 0 var(--glass-shine), 0 30px 80px rgba(0, 0, 0, .45);
+  }
+  :root .musicShell.deckBelow .musicDeck { top: 80px; }
+}
+@media (min-width: 761px) and (max-width: 1599px) {
+  :root .musicDock { grid-template-columns: 64px; width: 64px; height: 64px; padding: 0; gap: 0; border-radius: 50%; }
+  :root .musicDock > :not(.musicDockCover):not(.musicDockOpen):not(.musicDockProgress) { display: none; }
+  :root .musicDockCover { width: 64px; height: 64px; border: 0; font-size: 22px; }
+  :root .musicDockOpen { position: absolute; inset: 0; z-index: 2; padding: 0; opacity: 0; }
+  :root .musicDockProgress { inset: -4px; height: auto; border-radius: 50%; background: conic-gradient(var(--brand) var(--music-progress, 0%), transparent 0); -webkit-mask: radial-gradient(closest-side, transparent calc(100% - 3px), #000 calc(100% - 2px)); mask: radial-gradient(closest-side, transparent calc(100% - 3px), #000 calc(100% - 2px)); }
+}
+
+/* Deck internals (all widths): the module vocabulary — capsule tabs, round
+   controls, rows as glass slips, serif ranks. */
+:root .musicDeckHeader { padding: 20px 18px 12px 24px; }
+:root .musicDeckHeaderText { gap: 3px; }
+:root .musicDeckTitle { font: 650 22px/1.2 var(--font-sans); }
+.musicDeckSource { font-size: 12.5px; color: var(--text-faint); }
+:root .musicDeckClose { width: 36px; min-width: 36px; height: 36px; padding: 0; border: 1px solid var(--glass-edge); border-radius: 50%; background: var(--glass-soft); font-size: 18px; }
+:root .musicDeckNow { margin: 0 16px; padding: 12px 16px 12px 12px; border: 1px solid var(--glass-edge); border-radius: 20px; background: var(--surface-strong); }
+:root .musicDeckNowCover { overflow: hidden; border-radius: 50%; }
+:root .musicDeckSeek, :root .musicDeckVolume { font: 11.5px var(--font-sans); letter-spacing: 0; color: var(--text-faint); }
+:root .musicDeckTabs { gap: 2px; margin: 14px 16px 0; padding: 4px; border: 1px solid var(--glass-edge); border-radius: 999px; background: var(--glass-soft); }
+:root .musicDeckTab { height: 32px; border: 0; border-radius: 999px; font: 600 13px var(--font-sans); }
+:root .musicDeckTab:hover:not(.active) { background: var(--glass-hover); color: var(--text); }
+:root .musicDeckTab.active { background: var(--accent-solid); color: var(--on-accent); }
+:root .musicDeckPane { padding: 14px 16px 18px; }
+:root .musicDeckSearchInput { border-radius: 999px !important; }
+:root .musicDeckPrimary { height: 34px; padding: 0 16px; border-radius: 999px; color: var(--on-accent); font: 600 13px var(--font-sans); }
+:root .musicDeckRow { border: 1px solid var(--glass-edge); border-radius: 16px; background: var(--surface); }
+:root .musicDeckRow.mine { border-left-width: 1px; box-shadow: inset 3px 0 0 var(--brand); }
+:root .musicDeckSection { border-top: 1px solid var(--glass-edge); font: 600 12px var(--font-sans); letter-spacing: 0; }
+:root .musicDeckRank { min-width: 1.2em; font: 400 20px/1 var(--font-serif); text-align: center; color: var(--text-faint); }
+:root .musicDeckCover { overflow: hidden; border-radius: 10px; }
+:root .musicDeckIconButton { border-color: var(--glass-edge); border-radius: 50%; }
+:root .musicDeckLike { border-color: var(--glass-edge); border-radius: 999px; font: 600 12px var(--font-sans); }
+:root .musicDeckTag { font: 600 11.5px var(--font-sans); }
+:root .musicDeckLyrics { font: 15px/1.9 var(--font-sans); }
+:root .musicAccountStatus { border-color: var(--glass-edge); border-radius: 16px; }
+:root .musicAccountDot { border-radius: 50%; }
+:root .musicAccountQr { border-radius: 20px; }
+:root .musicAccountQr img { border-radius: 12px; }
+
+/* ---------- 6. Fun feed ---------- */
+.obsApp .tacFunBoard {
+  margin-bottom: 0; padding: 26px 30px 30px; border: 1px solid var(--glass-edge); border-radius: var(--radius-xl);
+  background: linear-gradient(180deg, var(--glass-shine), transparent 24%), var(--glass);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.5); backdrop-filter: blur(var(--glass-blur)) saturate(1.5);
+  box-shadow: inset 0 1px 0 var(--glass-shine), var(--glass-depth);
+}
+.obsApp .tacFunBoard::before { content: none; display: none; }
+.obsApp .tacFunBoard :is(.tacFunKeyBtn, .tacFunPrimaryBtn, .tacFunChip, .tacFunTagChip, .tacFunLinkBtn, .tacFunTab, .tacFunMetricPill, .tacFunTallExpandBtn, .tacFunDismiss) { border-radius: 999px; clip-path: none; letter-spacing: 0; }
+.obsApp .tacFunBoard :is(.tacFunCard, .tacFunRecentCard, .tacFunEmptyBox, .tacFunExplain) { border-radius: 20px; border-color: var(--glass-edge); background: var(--glass-soft); }
+.obsApp .tacFunBoard :is(.tacFunCard, .tacFunRecentCard):hover { border-color: var(--glass-edge-strong); }
+.obsApp .tacFunBoard :is(.tacFunTile, .tacFunRecentThumb, .tacFunEmbed, .tacFunMediaGrid img) { border-radius: 14px; overflow: hidden; }
+.obsApp .tacFunBoard .tacFunTab { border: 1px solid transparent; }
+.obsApp .tacFunBoard :is(.tacFunTabBadge, .tacFunKeyCount, .tacFunChipCount, .tacFunBadge) { border-radius: 999px; }
+.obsApp .tacFunBoard .tacFunTitleRow h3 { font: 650 24px/1.2 var(--font-sans); letter-spacing: -.01em; }
+.obsApp .tacFunBoard .tacFunTelemetry { font: 12.5px var(--font-sans); letter-spacing: 0; color: var(--text-soft); }
+.obsApp .tacFunBoard .tacFunDot { border-radius: 50%; background: var(--success); box-shadow: 0 0 0 3px color-mix(in srgb, var(--success) 22%, transparent); }
+.obsApp .tacFunBoard :is(.tacFunTabs, .tacFunLayoutKeys) { gap: 2px; padding: 4px; border: 1px solid var(--glass-edge); border-radius: 999px; background: var(--glass-soft); }
+.obsApp .tacFunBoard .tacFunTab { height: 32px; font: 600 13px var(--font-sans); }
+.obsApp .tacFunBoard .tacFunTab.active { background: var(--accent-solid); color: var(--on-accent); box-shadow: none; }
+.obsApp .tacFunBoard .tacFunKeyBtn { border-color: var(--glass-edge-strong); background: var(--glass-soft); font: 600 12.5px var(--font-sans); letter-spacing: 0; }
+.obsApp .tacFunBoard .tacFunLayoutKeys .tacFunKeyBtn { height: 32px; border: 0; background: transparent; }
+.obsApp .tacFunBoard .tacFunLayoutKeys .tacFunKeyBtn.active { background: var(--accent-solid); color: var(--on-accent); }
+:is(.tacFunDetailCard, .tacFunModalCard) { border-radius: 26px; overflow: hidden; border: 1px solid var(--glass-edge); background: var(--glass-strong); -webkit-backdrop-filter: blur(30px) saturate(1.6); backdrop-filter: blur(30px) saturate(1.6); box-shadow: var(--shadow-lg); }
+
+/* ---------- 6b. Sign-in ---------- */
+/* The wordmark large on the light field; the form on one thick glass pane
+   that the prism streamlines part around. Below 960px it stacks. */
+.obsAccess { height: auto; min-height: 100dvh; overflow: visible; padding: 0; }
+.obsAccessBar { position: relative; z-index: 2; display: flex; align-items: center; justify-content: space-between; padding: 18px clamp(20px, 4vw, 48px); }
+.obsAccessBar .themeSwitch {
+  display: grid; place-items: center; width: 40px; height: 40px; padding: 0;
+  border: 1px solid var(--glass-edge); border-radius: 50%; background: var(--glass-soft); color: var(--text-soft); cursor: pointer;
+}
+.obsAccessBar .themeSwitch:hover { border-color: var(--glass-edge-strong); color: var(--text); }
+.obsAccessStage {
+  position: relative; flex: 1 1 auto; display: grid; grid-template-columns: minmax(0, 1fr) minmax(360px, 420px); align-items: center;
+  gap: clamp(32px, 6vw, 110px); padding: clamp(16px, 4vh, 48px) clamp(20px, 7vw, 128px) clamp(40px, 9vh, 104px);
+}
+.obsAccessCopy, .obsAccessPane { position: relative; z-index: 1; }
+.obsAccessTitle { margin: 0; font: 400 clamp(68px, 9.4vw, 160px)/.9 var(--font-serif); letter-spacing: -.035em; color: var(--text); }
+.obsAccessCopy p { max-width: 30em; margin: 26px 0 0; font-size: clamp(15px, 1.15vw, 18px); line-height: 1.75; color: var(--text-soft); }
+.obsAccessPoints { display: flex; flex-wrap: wrap; gap: 10px; margin: 28px 0 0; padding: 0; list-style: none; }
+.obsAccessPoints li {
+  display: inline-flex; align-items: center; gap: 9px; height: 34px; padding: 0 15px 0 13px;
+  border: 1px solid var(--glass-edge); border-radius: 999px; background: var(--glass-soft); color: var(--text-soft); font: 600 13px var(--font-sans);
+}
+.obsAccessPoints li::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--prism-c); box-shadow: 0 0 10px currentColor; }
+.obsAccessPoints li:nth-child(2)::before { background: var(--prism-m); }
+.obsAccessPoints li:nth-child(3)::before { background: var(--brand); }
+.obsAccessPane {
+  display: flex; flex-direction: column; gap: 20px; padding: 32px 30px 30px;
+  border: 1px solid var(--glass-edge-strong); border-radius: 30px;
+  background: linear-gradient(180deg, var(--glass-shine), transparent 42%), var(--glass);
+  -webkit-backdrop-filter: blur(28px) saturate(1.6); backdrop-filter: blur(28px) saturate(1.6);
+  box-shadow: inset 0 1px 0 var(--glass-shine), 0 44px 100px -34px rgba(0, 0, 0, .7);
+  animation: obsRise .8s var(--ease-out) .15s backwards;
+}
+:root[data-theme="light"] .obsAccessPane { box-shadow: inset 0 1px 0 #fff, 0 44px 100px -40px rgba(30, 26, 60, .35); }
+.obsAccessPane h2 { margin: 0; font: 650 26px/1.25 var(--font-sans); letter-spacing: -.01em; color: var(--text); }
+.obsAccessMode { align-self: flex-start; }
+.obsAccessForm { display: flex; flex-direction: column; gap: 16px; }
+.obsAccessForm .fui-Field { gap: 8px; }
+.obsAccessForm .fui-Label { font: 600 13px var(--font-sans); color: var(--text-soft); }
+.obsAccessForm .fui-Input { height: 46px; border-color: var(--glass-edge-strong); background: color-mix(in srgb, var(--text) 4%, transparent); }
+.obsAccess .obsAccessSubmit {
+  height: 48px; margin-top: 6px; border: 0; background: var(--accent-solid); color: var(--on-accent);
+  font: 650 15px var(--font-sans); box-shadow: 0 16px 34px -14px var(--amber-glow);
+}
+.obsAccess .obsAccessSubmit:hover { background: var(--brand-strong); color: var(--on-accent); }
+.obsAccessLegal { position: relative; z-index: 1; padding: 0 20px 22px; }
+@media (max-width: 960px) {
+  .obsAccessBar .obsWordmarkText { display: none; }
+  .obsAccessStage { grid-template-columns: minmax(0, 1fr); align-content: start; gap: 30px; padding: 8px 20px 36px; }
+  .obsAccessTitle { font-size: clamp(56px, 15vw, 96px); }
+  .obsAccessCopy p { margin-top: 16px; }
+  .obsAccessPoints { margin-top: 18px; }
+  .obsAccessPane { padding: 26px 20px 24px; border-radius: 26px; }
+}
+
+/* ---------- 7. Phone ---------- */
+/* The phone keeps its own frame (top bar, scrolling page, mini player, tab
+   bar) and takes the glass: a capsule header and a floating tab bar over the
+   light field. Module slabs drop their blur here (tint and rim only): a tall
+   blurred slab re-blurs on every scroll frame, and blur on an ancestor would
+   trap fixed sheets inside it. .tacMobile only renders below the JS
+   breakpoint, so these need no media query. */
+.obsApp .tacMobile { background: transparent; }
+.obsPhone .toastViewport { top: calc(70px + env(safe-area-inset-top, 0px)); }
+.obsApp .tacMobile .mobileTopbar {
+  position: relative; height: 52px; margin: calc(8px + env(safe-area-inset-top, 0px)) 10px 0; padding: 0 5px 0 14px;
+  border: 1px solid var(--glass-edge); border-radius: 999px;
+  background: linear-gradient(180deg, var(--glass-shine), transparent 60%), var(--glass-strong);
+  -webkit-backdrop-filter: blur(22px) saturate(1.6); backdrop-filter: blur(22px) saturate(1.6);
+  box-shadow: inset 0 1px 0 var(--glass-shine), 0 10px 30px rgba(0, 0, 0, .25);
+}
+.obsApp .tacMobile .mobileTopbar::after,
+.obsApp .tacMobile .mobilePageContent .tacStage.mobile::before { content: none; display: none; }
+.obsApp .tacMobile .mobileTopbar .obsWordmarkText { font-size: 22px; }
+.obsApp .tacMobile .mobileTopbarActions { gap: 2px; }
+.obsApp .tacMobile .mobileTopbar :is(.iconActionButton, .themeSwitch) {
+  display: grid; place-items: center; width: 40px; min-width: 40px; height: 40px; padding: 0;
+  border: 0; border-radius: 50%; background: transparent; color: var(--text-soft);
+}
+.obsApp .tacMobile .mobileTopbar :is(.iconActionButton, .themeSwitch):active { background: var(--glass-hover); color: var(--text); }
+.obsApp .tacMobile .mobilePageContent { padding: 14px 12px 18px; }
+.obsApp .tacMobile .mobilePageContent.chatMode { padding: 10px 10px 0; }
+
+/* Slabs: no blur, a stronger tint, smaller radius and padding. */
+.obsApp .tacMobile :is(.workspacePageCard, .explorerShell, .chatRoomShell, .tvWorkspacePage, .animePage, .tacFunBoard, .obsHomeStage, .obsReadouts) {
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+.obsApp .tacMobile :is(.workspacePageCard, .explorerShell, .chatRoomShell, .tvWorkspacePage, .animePage, .tacFunBoard) {
+  border-radius: 24px; background: linear-gradient(180deg, var(--glass-shine), transparent 30%), var(--glass-strong);
+}
+.obsApp .tacMobile :is(.workspacePageHeader, .explorerTop) { padding: 20px 18px 14px; }
+.obsApp .tacMobile .mobilePageContent :is(.workspacePageTitleBlock, .explorerTitleBlock) > .fui-Subtitle1 { font-size: 26px !important; line-height: 1.2 !important; }
+.obsApp .tacMobile :is(.workspaceList, .adminList) { padding: 12px 12px 16px; }
+.obsApp .tacMobile .moduleHeading { padding: 20px 18px 14px; }
+.obsApp .tacMobile .moduleHeading h2 { font-size: 26px; }
+
+/* Command center: greeting, then the terrain in its own band, then the readouts. */
+.obsApp .tacMobile .obsHomeStage { display: flex; flex-direction: column; min-height: 0; border-radius: 26px; }
+.obsApp .tacMobile .obsHomeHello { max-width: none; padding: 24px 20px 0; }
+.obsApp .tacMobile .obsHomeHello h1 { font-size: 30px; }
+.obsApp .tacMobile .obsHomeActions { margin-top: 20px; }
+.obsApp .tacMobile .obsHomeTerrain.fxTerrain { position: relative; inset: auto; order: 1; flex: 0 0 auto; height: 230px; overflow: hidden; }
+/* Narrower pins, so neighbouring node names do not overlap on a phone-width terrain. */
+.obsApp .tacMobile .fxTerrain .fxPin .fxPinLabel { padding: 4px 8px; font-size: 11px; }
+.obsApp .tacMobile .obsReadouts { position: relative; left: auto; right: auto; bottom: auto; order: 2; margin: 0 10px 10px; padding: 16px 0 14px; }
+.obsApp .tacMobile .obsReadouts > div { padding: 0 18px; }
+.obsApp .tacMobile .obsReadouts dd { font-size: 38px; }
+
+/* Explorer: title, tools and path stack; two cards a row. */
+.obsApp .tacMobile .explorerTop.tacExplorerBar { grid-template-columns: minmax(0, 1fr); grid-template-areas: "title" "tools" "path"; gap: 12px; }
+.obsApp .tacMobile .tacExplorerBar .explorerToolbar { min-width: 0; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.obsApp .tacMobile .tacExplorerBar .toolbarControlGroup { width: auto; flex-wrap: nowrap; justify-content: flex-start; }
+.obsApp .tacMobile .fileGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 12px 12px 16px; }
+.obsApp .tacMobile .tacFileCard > .gridThumb { width: calc(100% - 16px); }
+
+/* Chat: one column; the side readouts are a desktop luxury. */
+.obsApp .tacMobile .chatRoomBody { grid-template-columns: minmax(0, 1fr); }
+.obsApp .tacMobile .chatTimeline { padding: 14px 12px 18px; }
+.obsApp .tacMobile .chatComposerPanelActions { flex-wrap: nowrap; padding-inline: 8px; }
+.obsApp .tacMobile .chatComposerPanelActions .chatNodeSelect { flex: 1 1 auto; min-width: 72px; max-width: 132px; }
+.obsApp .tacMobile .chatComposerPanelActions .chatNodeLabel { display: none; }
+.obsApp .tacMobile .chatComposerPanelActions .chatNodeSelect select { min-width: 0; width: 100%; text-overflow: ellipsis; }
+
+/* More's sub-pages: a floating back pill instead of the black band. */
+.obsApp .tacMobile .mobileSubPageHeader { padding: 0 0 10px; border: 0; background: transparent; }
+.obsApp .tacMobile .mobileBackButton {
+  min-height: 0; height: 36px; padding: 0 14px 0 12px; border: 1px solid var(--glass-edge); border-radius: 999px;
+  background: var(--glass-strong); color: var(--text); font: 600 13.5px var(--font-sans);
+  -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+}
+
+/* Transfers, shares, terminals: their desktop rows stack. */
+.obsApp .tacMobile .obsTransferHero { grid-template-columns: minmax(0, 1fr); gap: 16px; margin: 12px 12px 4px; padding: 20px 18px; }
+.obsApp .tacMobile .obsTransferCopy h3 { font-size: 22px; }
+.obsApp .tacMobile .obsTransferStats dd { font-size: 38px; }
+.obsApp .tacMobile .shareManagerRow {
+  grid-template-columns: 52px minmax(0, 1fr); gap: 14px; padding: 16px 16px 0; -webkit-mask: none; mask: none;
+}
+.obsApp .tacMobile .shareManagerRow .shareManagerArtwork { width: 52px; height: 52px; }
+.obsApp .tacMobile .shareManagerArtwork .obsOrb { --orb: 48px; }
+.obsApp .tacMobile .shareManagerActions {
+  grid-column: 1 / -1; justify-content: flex-end; margin: 0 -16px; padding: 10px 14px; border-left: 0; border-top: 2px dashed var(--stroke-strong);
+}
+.obsApp .tacMobile .fxInstruments { padding: 14px 12px 18px; }
+.obsApp .tacMobile .fxCoreDeck { grid-template-columns: minmax(0, 1fr); }
+.obsApp .tacMobile .fxChannels { grid-template-columns: minmax(0, 1fr); }
+
+/* Transfer rows: the title gets the full width; state and percent sit
+   under it, the cancel button in the corner. */
+.obsApp .tacMobile .transferQueueRow { position: relative; grid-template-columns: minmax(0, 1fr); padding: 16px 16px 16px 18px; }
+.obsApp .tacMobile .transferQueueHeader { flex-direction: column; align-items: stretch; gap: 10px; }
+.obsApp .tacMobile .transferQueueTitleBlock { padding-right: 44px; }
+.obsApp .tacMobile .transferQueueBadges { align-items: center; justify-content: space-between; }
+.obsApp .tacMobile .obsQueuePct { font-size: 30px; }
+.obsApp .tacMobile .transferQueueRow > .queueIconButton { position: absolute; top: 14px; right: 14px; }
+
+/* Mini player and tab bar: two glass bars at the foot. */
+.obsApp .tacMobile .mobileMinimusicBar {
+  height: 56px; margin: 6px 10px 0; padding: 0 8px; gap: 10px;
+  border: 1px solid var(--glass-edge); border-radius: 22px;
+  background: linear-gradient(180deg, var(--glass-shine), transparent 60%), var(--glass-strong);
+}
+.obsApp .tacMobile .mobileMinimusicBar.playing { border-color: color-mix(in srgb, var(--brand) 40%, transparent); }
+.obsApp .tacMobile .mobileMinimusicCover { overflow: hidden; border-radius: 50%; }
+.obsApp .tacMobile .mobileMinimusicTitle { font: 650 14px var(--font-sans); }
+.obsApp .tacMobile .mobileMinimusicArtist { font-size: 12px; color: var(--text-faint); }
+.obsApp .tacMobile .mobileMinimusicBtn { border-radius: 50%; }
+.obsApp .tacMobile .mobileMinimusicDeck {
+  height: 36px; margin-left: 2px; padding: 0 14px; border-radius: 999px; background: var(--accent-solid); color: var(--on-accent);
+  font: 650 13px var(--font-sans); letter-spacing: 0;
+}
+.obsApp .tacMobile .mobileMinimusicDeck span {
+  display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 999px;
+  background: rgba(0, 0, 0, .16); color: var(--on-accent); font: 700 11px var(--font-sans);
+}
+.obsApp .tacMobile .mobileBottomTabBar {
+  height: 62px; margin: 6px 10px calc(8px + env(safe-area-inset-bottom, 0px)); padding: 0 6px;
+  border: 1px solid var(--glass-edge); border-radius: 26px;
+  background: linear-gradient(180deg, var(--glass-shine), transparent 60%), var(--glass-strong);
+  -webkit-backdrop-filter: blur(24px) saturate(1.6); backdrop-filter: blur(24px) saturate(1.6);
+  box-shadow: inset 0 1px 0 var(--glass-shine), 0 14px 34px rgba(0, 0, 0, .3);
+}
+.obsApp .tacMobile .mobileTabItem { min-height: 0; isolation: isolate; color: var(--text-faint); font-family: var(--font-sans); }
+.obsApp .tacMobile .mobileTabItem.active { color: var(--brand); }
+.obsApp .tacMobile .mobileTabItem.active::before {
+  inset: 7px 5px; left: 5px; right: 5px; top: 7px; height: auto; z-index: -1; border-radius: 18px;
+  background: var(--accent-bg); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--brand) 26%, transparent);
+}
+.obsApp .tacMobile .mobileTabBadge { border-radius: 999px; background: var(--accent-solid); color: var(--on-accent); }
+
+/* Dialogs on the phone: bottom sheets sit on the screen's edge. */
+.obsPhone .overlay { padding: 12px; }
+.obsPhone .overlay.drawerOverlay, body:has(.obsApp .toastViewport) .obsPhone .overlay.drawerOverlay { padding: 10px 0 0; }
+.obsPhone .modalWindow.drawerSheet { border-radius: 28px 28px 0 0; }
+
+/* The More and filter sheets are portaled to <body>. */
+:root .mobileMoreSheet, :root .mobileFilterSheet {
+  left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); padding-bottom: 12px;
+  border: 1px solid var(--glass-edge-strong); border-radius: 28px; color: var(--text);
+  background: linear-gradient(180deg, var(--glass-shine), transparent 30%), var(--glass-strong);
+  -webkit-backdrop-filter: blur(26px) saturate(1.6); backdrop-filter: blur(26px) saturate(1.6);
+  box-shadow: 0 30px 70px rgba(0, 0, 0, .45);
+}
+:root .mobileMoreSheet:not(.open) { transform: translateY(calc(100% + 40px)); box-shadow: none; }
+:root .mobileMoreSheetHandle { background: var(--glass-edge-strong); }
+:root .mobileMoreSheetRow { width: calc(100% - 16px); margin: 0 8px; padding-inline: 12px; border-radius: 16px; }
+:root .mobileMoreSheetRowIcon { display: grid; place-items: center; width: 34px; height: 34px; border: 0; border-radius: 50%; background: var(--accent-bg); color: var(--brand); }
+:root .mobileMoreSheetLogout .mobileMoreSheetRowIcon { background: var(--danger-bg); }
+:root .mobileMoreSheetBadge { border-radius: 999px; }
+:root .mobileMoreSheetDivider { margin-inline: 20px; background: var(--glass-edge); }
+
+
+
+/* ---------- 8. Keyframes and reduced motion ---------- */
+/* Transform only: an opacity fade on the stage would cut every slab off from the light field until it ended. */
+@keyframes obsRise { from { transform: translateY(22px) scale(.985); } to { transform: none; } }
+@keyframes obsSweep { 0% { left: -45%; opacity: 0; } 18% { opacity: 1; } 100% { left: 115%; opacity: 0; } }
+@keyframes obsBreath { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
+@keyframes obsBreathScale { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.025); } }
+@keyframes obsSpin { to { rotate: 360deg; } }
+@keyframes obsFadeIn { from { opacity: 0; } }
+@keyframes obsCardIn { from { opacity: 0; translate: 0 16px; } }
+@keyframes obsShimmer { to { background-position: -300% 0, 0 0; } }
+@keyframes obsLane { to { background-position: 200% 0, 0 0; } }
+@keyframes obsToastDrop { from { opacity: 0; transform: translateY(-22px) scale(.55, .35); border-radius: 999px; } }
+@keyframes obsBootGlyph { from { opacity: 0; transform: translateY(10px) scale(.7); } }
+@keyframes obsBootTitle { from { opacity: 0; transform: translateY(12px); letter-spacing: .12em; } }
+@keyframes obsBootLine { from { transform: scaleX(0); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .obsApp .fileGrid .gridItem, .obsApp .uploadGridItem .thumbFallback, .obsTransferHero.running .obsTransferLanes i, .obsApp .fxGlobeEmpty.loading p::before,
+  .obsQueueState::before, .obsApp .fxChannel.online .fxLamp i, .obsApp .tvLiveBadge::before,
+  .obsStage, .obsSweep::before, .obsApp .toastItem, .obsCapsule.live .obsCapsuleDot, .obsApp .tacMusicBoard.playing .tacMusicNow img, :root .musicDock.playing .musicDockCover { animation: none; }
+  .obsDockLens, .obsDockIcon { transition: none; }
+}

@@ -9,6 +9,7 @@ import { useResolvedP2PAssetUrl } from "./p2pAsset";
 import { InlineVideoPlayer } from "./VideoViewportSurface";
 import { apiRequest, toWsUrl } from "../api";
 import { EquipmentVisual } from "../ui/OperationsDisplay";
+import { AiOrb } from "../fx/Glyphs";
 import { buildAttachmentFileIndex, resolveAttachmentNode } from "./chatAttachments.js";
 
 const AiStarMapCard = lazy(() => import("./AiStarMapCard").then(module => ({ default: module.AiStarMapCard })));
@@ -2296,12 +2297,14 @@ export default function ChatRoom({
     const modelChoices = Array.isArray(message.card.modelChoices) ? message.card.modelChoices : [];
     const modelChoiceGroups = groupModelChoicesByProvider(modelChoices);
     return (
-      <div className={`chatDynamicCard status-${cardStatus || "info"}`}>
+      <div className={`chatDynamicCard status-${cardStatus || "info"}${isActiveBotStatusCard ? " fxBeam" : ""}`}>
         {message.card.imageUrl ? <img className={`chatDynamicCardCover fit-${String(message.card.imageFit || "cover")}`} src={message.card.imageUrl} alt={message.card.imageAlt || message.card.title || "封面"} referrerPolicy="no-referrer" /> : null}
         <div className="chatDynamicCardHeader">
           <div className="chatDynamicCardTitleBlock">
             <div className="chatDynamicCardTitleRow">
-              <span className={`chatDynamicStatusDot status-${cardStatus || "info"}`} aria-hidden="true" />
+              {isAiChatStatusCard && !showStarMap
+                ? <AiOrb size={30} state={cardStatus === "queued" ? "listening" : cardStatus === "running" ? "thinking" : ["failed", "cancelled"].includes(cardStatus) ? "error" : "idle"} />
+                : <span className={`chatDynamicStatusDot status-${cardStatus || "info"}`} aria-hidden="true" />}
               <Text>{message.card.title || message.author.displayName}</Text>
             </div>
             {message.card.subtitle ? <Caption1>{message.card.subtitle}</Caption1> : null}
@@ -3285,7 +3288,7 @@ export default function ChatRoom({
             <Caption1>今日 {todayMessageCount} 条</Caption1>
             {onlineClients.length > 1 ? (
               <label className="chatNodeSelect" title="新附件保存到这个存储节点">
-                <span className="monoLabel">NODE</span>
+                <span className="chatNodeLabel">附件存到</span>
                 <select value={hostClientId} onChange={(event) => chooseStorageNode(event.target.value)}>
                   {onlineClients.map((item) => <option key={item.id} value={item.id}>{getClientDisplayName(item.id)}</option>)}
                 </select>
@@ -3409,12 +3412,11 @@ export default function ChatRoom({
             </div>
           </div>
           <aside className="chatSignalPanel" aria-label="聊天室连接概况">
-            <span className="industrialEyebrow">LINK / STATUS</span>
-            <h3>协作信号</h3>
+            <h3>聊天概况</h3>
             <div className="chatSignalReadout"><span>聊天链路</span><strong>{chatConnectionState === "connected" ? "已连接" : "重连中"}</strong></div>
-            <div className="chatSignalReadout"><span>今日消息</span><strong>{String(todayMessageCount).padStart(2, "0")}</strong></div>
-            <div className="chatSignalReadout"><span>工作助手</span><strong>{String(botCatalog.length).padStart(2, "0")}</strong></div>
-            <div className="chatSignalHost"><span className="monoLabel">STORAGE NODE</span><span>{hostClientId ? getClientDisplayName(hostClientId) : "等待存储节点"}</span>{botClientId && botClientId !== hostClientId ? <><span className="monoLabel">BOT NODE</span><span>{getClientDisplayName(botClientId)}</span></> : null}</div>
+            <div className="chatSignalReadout"><span>今日消息</span><strong>{todayMessageCount}</strong></div>
+            <div className="chatSignalReadout"><span>工作助手</span><strong>{botCatalog.length}</strong></div>
+            <div className="chatSignalHost"><span className="chatSignalHostLabel">附件存储</span><span>{hostClientId ? getClientDisplayName(hostClientId) : "等待存储节点"}</span>{botClientId && botClientId !== hostClientId ? <><span className="chatSignalHostLabel">Bot 节点</span><span>{getClientDisplayName(botClientId)}</span></> : null}</div>
             <div className="chatSignalArtwork"><EquipmentVisual kind="chat"/></div>
           </aside>
         </div>
@@ -3428,84 +3430,6 @@ export default function ChatRoom({
         >
           <div className="chatComposerMain">
             <div className="chatComposerPanel">
-              <div className="chatComposerPanelActions">
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/*,video/*"
-                  multiple
-                  hidden
-                  onChange={handlePickFiles}
-                />
-                <input
-                  ref={customEmojiInputRef}
-                  type="file"
-                  accept="image/*"
-                  multiple
-                  hidden
-                  onChange={handleCustomEmojiUpload}
-                />
-                <div className="chatEmojiTriggerWrap" ref={emojiTriggerRef}>
-                  <Button
-                    className="chatComposerIconButton"
-                    appearance={emojiPanelOpen ? "primary" : "secondary"}
-                    size="small"
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      setEmojiPanelOpen((prev) => !prev);
-                    }}
-                    aria-label="表情"
-                    title="表情"
-                    disabled={!authToken || sending}
-                  >
-                    😀
-                  </Button>
-                </div>
-                <div className="chatBotTriggerWrap" ref={botTriggerRef}>
-                  <Button
-                    className={`chatComposerBotButton${botTooltipOpen ? " active" : ""}`}
-                    appearance="secondary"
-                    size="small"
-                    onMouseEnter={openBotTooltip}
-                    onMouseLeave={scheduleCloseBotTooltip}
-                    onFocus={openBotTooltip}
-                    onBlur={scheduleCloseBotTooltip}
-                    disabled={!botClientId || sending}
-                    title="查看当前存储终端支持的 bot"
-                  >
-                    <span className="chatComposerBotButtonLabel">Bots</span>
-                    <span className="chatComposerBotButtonCount">{loadingBotCatalog ? "..." : botCatalog.length || 0}</span>
-                  </Button>
-                </div>
-                {onlineClients.length > 1 ? (
-                  <label className="chatNodeSelect compact" title="执行 bot 命令的节点">
-                    <span className="monoLabel">BOT@</span>
-                    <select value={botClientId === preferredBotNodeId ? botClientId : ""} onChange={(event) => chooseBotNode(event.target.value)} disabled={sending}>
-                      <option value="">跟随存储节点</option>
-                      {onlineClients.map((item) => <option key={item.id} value={item.id}>{getClientDisplayName(item.id)}</option>)}
-                    </select>
-                  </label>
-                ) : null}
-                <div ref={filePickerTriggerRef}>
-                  <Button
-                    className="chatComposerIconButton"
-                    appearance={filePickerOpen ? "primary" : "secondary"}
-                    size="small"
-                    icon={<FolderOpenRegular />}
-                    aria-label="引用 NAS 文件"
-                    title="引用 NAS 文件"
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      setFilePickerOpen((prev) => !prev);
-                      setFilePickerQuery("");
-                    }}
-                    disabled={!nasFiles?.length || sending}
-                  />
-                </div>
-                <Button className="chatComposerIconButton" appearance="secondary" size="small" icon={<ArrowUploadRegular />} aria-label="添加媒体" title="添加媒体" onClick={() => fileInputRef.current?.click()} disabled={!hostClientId || sending} />
-                <Button className="chatComposerIconButton send" appearance="primary" size="small" icon={<SendRegular />} aria-label={sending ? "发送中" : "发送消息"} title={sending ? "发送中" : "发送消息"} onClick={handleSend} disabled={!authToken || sending} />
-              </div>
-
               <div className="chatComposerInputWrap" ref={composerInputWrapRef}>
                 {dragActive ? <div className="chatDropOverlay">释放鼠标即可加入图片 / 视频</div> : null}
                 <textarea
@@ -3531,7 +3455,7 @@ export default function ChatRoom({
                         <Caption1>附件 {queuedFiles.length}</Caption1>
                       </div>
                       <div className="chatComposerSideActions">
-                        <Badge appearance="outline" color="informative">Ready</Badge>
+                        <Badge appearance="outline" color="informative">待发送</Badge>
                         <Button appearance="subtle" size="small" onClick={() => setQueueExpanded((prev) => !prev)}>
                           {queueExpanded ? "收起" : "展开"}
                         </Button>
@@ -3586,6 +3510,83 @@ export default function ChatRoom({
                     ) : null}
                   </div>
                 ) : null}
+              </div>
+              <div className="chatComposerPanelActions">
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*,video/*"
+                  multiple
+                  hidden
+                  onChange={handlePickFiles}
+                />
+                <input
+                  ref={customEmojiInputRef}
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  hidden
+                  onChange={handleCustomEmojiUpload}
+                />
+                <div className="chatEmojiTriggerWrap" ref={emojiTriggerRef}>
+                  <Button
+                    className="chatComposerIconButton"
+                    appearance={emojiPanelOpen ? "primary" : "secondary"}
+                    size="small"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      setEmojiPanelOpen((prev) => !prev);
+                    }}
+                    aria-label="表情"
+                    title="表情"
+                    disabled={!authToken || sending}
+                  >
+                    😀
+                  </Button>
+                </div>
+                <div className="chatBotTriggerWrap" ref={botTriggerRef}>
+                  <Button
+                    className={`chatComposerBotButton${botTooltipOpen ? " active" : ""}`}
+                    appearance="secondary"
+                    size="small"
+                    onMouseEnter={openBotTooltip}
+                    onMouseLeave={scheduleCloseBotTooltip}
+                    onFocus={openBotTooltip}
+                    onBlur={scheduleCloseBotTooltip}
+                    disabled={!botClientId || sending}
+                    title="查看当前存储终端支持的 bot"
+                  >
+                    <span className="chatComposerBotButtonLabel">Bots</span>
+                    <span className="chatComposerBotButtonCount">{loadingBotCatalog ? "..." : botCatalog.length || 0}</span>
+                  </Button>
+                </div>
+                {onlineClients.length > 1 ? (
+                  <label className="chatNodeSelect compact" title="执行 bot 命令的节点">
+                    <span className="chatNodeLabel">Bot 运行在</span>
+                    <select value={botClientId === preferredBotNodeId ? botClientId : ""} onChange={(event) => chooseBotNode(event.target.value)} disabled={sending}>
+                      <option value="">跟随存储节点</option>
+                      {onlineClients.map((item) => <option key={item.id} value={item.id}>{getClientDisplayName(item.id)}</option>)}
+                    </select>
+                  </label>
+                ) : null}
+                <div ref={filePickerTriggerRef}>
+                  <Button
+                    className="chatComposerIconButton"
+                    appearance={filePickerOpen ? "primary" : "secondary"}
+                    size="small"
+                    icon={<FolderOpenRegular />}
+                    aria-label="引用 NAS 文件"
+                    title="引用 NAS 文件"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      setFilePickerOpen((prev) => !prev);
+                      setFilePickerQuery("");
+                    }}
+                    disabled={!nasFiles?.length || sending}
+                  />
+                </div>
+                <Button className="chatComposerIconButton" appearance="secondary" size="small" icon={<ArrowUploadRegular />} aria-label="添加媒体" title="添加媒体" onClick={() => fileInputRef.current?.click()} disabled={!hostClientId || sending} />
+                <Button className="chatComposerIconButton send" appearance="primary" size="small" icon={<SendRegular />} aria-label={sending ? "发送中" : "发送消息"} title={sending ? "发送中" : "发送消息"} onClick={handleSend} disabled={!authToken || sending} />
               </div>
 
               <div className="chatComposerToolbar compact">
@@ -3813,7 +3814,9 @@ export default function ChatRoom({
           </div>,
           document.body
         ) : null}
-        {activeLightboxImage ? (
+        {/* The chat slab is frosted glass (backdrop-filter), which would trap a
+            fixed overlay inside it, so these three dialogs render on <body>. */}
+        {activeLightboxImage && typeof document !== "undefined" ? createPortal(
           <div className="overlay chatLightboxOverlay" onClick={() => setActiveLightboxImageId("") }>
             <div className="modalWindow chatLightboxModal" onClick={(event) => event.stopPropagation()}>
               <div className="chatLightboxTopBar">
@@ -3846,9 +3849,10 @@ export default function ChatRoom({
                 <Caption1>支持键盘左右切换、Esc 关闭，也可点缩略图切图</Caption1>
               </div>
             </div>
-          </div>
+          </div>,
+          document.body
         ) : null}
-        {saveToLibraryDraft ? (
+        {saveToLibraryDraft && typeof document !== "undefined" ? createPortal(
           <div className="overlay drawerOverlay" onClick={() => !savingToLibrary && setSaveToLibraryDraft(null)}>
             <div className="modalWindow chatSaveDialog" onClick={(event) => event.stopPropagation()}>
               <div className="chatSaveDialogHeader">
@@ -3895,9 +3899,10 @@ export default function ChatRoom({
                 </Button>
               </div>
             </div>
-          </div>
+          </div>,
+          document.body
         ) : null}
-        {botLogDialog.open ? (
+        {botLogDialog.open && typeof document !== "undefined" ? createPortal(
           <div className="overlay drawerOverlay" onClick={closeBotLogDialog}>
             <div className="modalWindow chatBotLogDialog" onClick={(event) => event.stopPropagation()}>
               <div className="chatSaveDialogHeader chatBotLogDialogHeader">
@@ -4001,7 +4006,8 @@ export default function ChatRoom({
                 ) : null}
               </div>
             </div>
-          </div>
+          </div>,
+          document.body
         ) : null}
       </div>
     </section>

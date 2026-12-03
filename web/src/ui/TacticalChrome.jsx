@@ -1,8 +1,14 @@
 import { useEffect, useState } from "react";
+import PixelDissolve from "../fx/PixelDissolve";
+import ScrambleText from "../fx/ScrambleText";
 /*
- * Tactical terminal chrome for the NAS Bridge UI. At rest the only thing that
- * moves is the warning strip (HudTicker); everything else animates once on
- * entry. All motion is switched off by prefers-reduced-motion (tactical.css).
+ * Tactical terminal chrome for the NAS Bridge UI. Work modules stay calm at
+ * rest: the warning strip (HudTicker) and outlines on work in progress
+ * (transfers, uploads, AI jobs) are the only things that keep moving, and the
+ * rest animates once on entry or answers input. Ambient motion lives on the
+ * login and share pages and in the media modules (anime, TV, jukebox), and
+ * pauses off screen. prefers-reduced-motion switches all of it off
+ * (tactical.css, fx/fx.css, fx/env.js).
  */
 
 export function TacticalBackdrop() {
@@ -98,7 +104,7 @@ export function HudTicker({ items }) {
   );
 }
 
-// Keyed by the active module so each switch replays the wipe + reveal. Only
+// Keyed by the active module so each switch replays the dissolve + reveal. Only
 // the command center keeps a display mast (code + slanted yellow index block);
 // other modules carry their title in the top bar so the canvas goes to content.
 export function TacticalStage({ code, index, label, showMast = false, children }) {
@@ -107,13 +113,11 @@ export function TacticalStage({ code, index, label, showMast = false, children }
       {showMast && (
         <header className="tacMast" aria-hidden="true">
           <span className="tacMastIndex">{index}</span>
-          <span className="tacMastText"><strong>{code}</strong><small>{label}</small></span>
+          <span className="tacMastText"><strong><ScrambleText text={code} /></strong><small>{label}</small></span>
         </header>
       )}
       {children}
-      <div className="tacWipe" aria-hidden="true">
-        <div className="tacWipePanel"><span>{index}</span><strong>{code}</strong></div>
-      </div>
+      <PixelDissolve index={index} code={code} />
     </div>
   );
 }

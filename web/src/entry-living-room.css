@@ -1,0 +1,12 @@
+/* The big-screen page's stylesheets, in cascade order (see entry-app.css).
+   styles.css comes first: it shares @layer legacy with living-room.css,
+   which then wins ties; the anime mode (components/AnimePage) needs it. */
+@import "./styles.css";
+@import "./player-controls.css";
+@import "./living-room.css";
+@import "./industrial.css";
+@import "./tactical-tokens.css";
+@import "./fx/fx.css";
+@import "./ui/obsidian-base.css";
+@import "./ui/obsidian.css";
+@import "./ui/obsidian-living.css";

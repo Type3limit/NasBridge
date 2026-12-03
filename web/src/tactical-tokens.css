@@ -1,53 +1,83 @@
-/* NAS Bridge / Tactical terminal palette — shared by all entry points.
-   Loaded after industrial.css so these tokens win. */
+/* NAS Bridge / Obsidian palette — shared by all entry points (app, share,
+   living room). Loaded after industrial.css so these tokens win. The old
+   token names are kept and remapped, so styles.css, industrial.css,
+   tactical.css and fx.css follow the new look; the glass, prism and type
+   tokens below are new and drive ui/obsidian-base.css and ui/obsidian.css.
+
+   Obsidian: dark glass over a living light field. Amber is the signal light
+   (what is live, selected or primary); the prism colours appear only where
+   light passes a glass edge or a transition. */
 :root, :root[data-theme="dark"] {
   color-scheme: dark;
-  --page-bg: #07090c; --surface: #11151a; --surface-strong: #181d24;
-  --surface-muted: #0d1014; --surface-hover: #1c232b;
-  --stroke: #252d36; --stroke-strong: #46525f;
-  --text: #e9edf0; --text-soft: #a7b0ba; --text-faint: #808b97;
-  --brand: #ffc414; --brand-strong: #ffb000; --accent: #ffc414;
-  --accent-bg: #241e0c; --accent-solid: #ffc414; --on-accent: #111111;
-  --tac-cyan: #38e1ff; --tac-cyan-bg: rgba(56, 225, 255, .1); --tac-red: #ff4d3a;
-  --tac-glow: rgba(255, 196, 20, .35); --tac-panel: rgba(13, 16, 20, .86);
-  --success: #5cf0a0; --success-bg: #10291e; --danger: #ff7a68; --danger-bg: #331a17;
-  --warning: #ffb547; --warning-bg: #33260f; --overlay: rgba(3, 5, 8, .78);
-  --grid-line: rgba(140, 170, 200, .05); --shade: rgba(0, 0, 0, .22);
-  --shadow-lg: 0 24px 80px #000a; --shadow-md: 0 10px 34px #0007;
-  --radius-xl: 0; --radius-lg: 0; --radius-md: 0; --radius-sm: 0;
-  --hero-scrim: linear-gradient(90deg, rgba(5, 7, 10, .92), rgba(5, 7, 10, .35) 72%, rgba(5, 7, 10, .1));
-  --hero-copy: #f2f4f6; --hero-soft: #c3cbd3;
-  --lr-accent-rgb: 255, 196, 20;
-  --tac-font-display: "Bahnschrift", "DIN Alternate", "Barlow Condensed", "Arial Narrow", "Microsoft YaHei", "PingFang SC", sans-serif;
-  --tac-font-mono: "Cascadia Mono", "JetBrains Mono", Consolas, "SFMono-Regular", "Microsoft YaHei", monospace;
-  --tac-hazard: repeating-linear-gradient(-45deg, var(--accent-solid) 0 8px, #0b0b0b 8px 16px);
+  --page-bg: #0b0c12; --surface: #14151e; --surface-strong: #1b1c27;
+  --surface-muted: #101118; --surface-hover: #20212e;
+  --stroke: rgba(255, 255, 255, .09); --stroke-strong: rgba(255, 255, 255, .18);
+  --text: #eef0f7; --text-soft: #a8acbf; --text-faint: #7d8297;
+  --brand: #ffb347; --brand-strong: #ff9a1f; --accent: #ffb347;
+  --accent-bg: rgba(255, 179, 71, .13); --accent-solid: #ffb347; --on-accent: #1a1206;
+  --tac-cyan: #5ee7ff; --tac-cyan-bg: rgba(94, 231, 255, .1); --tac-red: #ff6b7a;
+  --tac-glow: rgba(255, 179, 71, .38); --tac-panel: rgba(20, 22, 32, .74);
+  --success: #6ef2b0; --success-bg: rgba(110, 242, 176, .12); --danger: #ff6b7a; --danger-bg: rgba(255, 107, 122, .12);
+  --warning: #ffd36e; --warning-bg: rgba(255, 211, 110, .12); --overlay: rgba(6, 7, 12, .6);
+  --grid-line: rgba(255, 255, 255, .035); --shade: rgba(0, 0, 0, .25);
+  --shadow-lg: 0 30px 80px rgba(0, 0, 0, .55); --shadow-md: 0 12px 36px rgba(0, 0, 0, .4);
+  --radius-xl: 28px; --radius-lg: 20px; --radius-md: 14px; --radius-sm: 10px;
+  --hero-scrim: linear-gradient(90deg, rgba(11, 12, 18, .9), rgba(11, 12, 18, .32) 72%, rgba(11, 12, 18, 0));
+  --hero-copy: #f4f5fa; --hero-soft: #c4c7d6;
+  --lr-accent-rgb: 255, 179, 71; --lr-radius: 12px; --lr-radius-card: 16px;
+
+  --glass: rgba(22, 24, 35, .56); --glass-strong: rgba(30, 32, 46, .78); --glass-soft: rgba(26, 28, 40, .38);
+  --glass-hover: rgba(44, 46, 64, .6); --glass-edge: rgba(255, 255, 255, .1); --glass-edge-strong: rgba(255, 255, 255, .22);
+  --glass-shine: rgba(255, 255, 255, .07); --glass-blur: 22px; --glass-depth: 0 24px 60px rgba(0, 0, 0, .42);
+  --prism-c: #5ee7ff; --prism-v: #b98cff; --prism-m: #ff5fd2; --prism-g: #ffd36e;
+  --prism: linear-gradient(100deg, var(--prism-c), var(--prism-v) 34%, var(--prism-m) 64%, var(--prism-g));
+  --amber-glow: rgba(255, 179, 71, .5);
+  --field-base: #0b0c12;
 }
 :root[data-theme="light"] {
   color-scheme: light;
-  --page-bg: #dcddd8; --surface: #f2f2ee; --surface-strong: #fafaf7;
-  --surface-muted: #e7e8e3; --surface-hover: #dfe1da;
-  --stroke: #c3c6bf; --stroke-strong: #858b85;
-  --text: #111417; --text-soft: #444b52; --text-faint: #576068;
-  --brand: #8a5d00; --brand-strong: #6b4800; --accent: #8a5d00;
-  --accent-bg: #f6e7b5; --accent-solid: #ffc414; --on-accent: #111111;
-  --tac-cyan: #00708a; --tac-cyan-bg: rgba(0, 112, 138, .1); --tac-red: #c22f1d;
-  --tac-glow: rgba(255, 176, 0, .35); --tac-panel: rgba(242, 242, 238, .9);
-  --success: #1f6b3f; --success-bg: #d9eedf; --danger: #ac3528; --danger-bg: #f7e3df;
-  --warning: #815000; --warning-bg: #f6e8ce; --overlay: rgba(20, 24, 28, .5);
-  --grid-line: rgba(20, 30, 40, .07); --shade: rgba(20, 30, 40, .05);
-  --shadow-lg: 0 24px 70px #1a222a30; --shadow-md: 0 8px 30px #1a222a1c;
-  --hero-scrim: linear-gradient(90deg, rgba(236, 236, 231, .94), rgba(236, 236, 231, .2) 80%);
-  --hero-copy: #111417; --hero-soft: #2f363c;
-  --lr-accent-rgb: 138, 93, 0;
+  --page-bg: #e8e9ef; --surface: #f6f6fa; --surface-strong: #ffffff;
+  --surface-muted: #eeeff4; --surface-hover: #e6e7ee;
+  --stroke: rgba(18, 20, 40, .1); --stroke-strong: rgba(18, 20, 40, .22);
+  --text: #12131a; --text-soft: #4a4d5c; --text-faint: #636779;
+  --brand: #a85a00; --brand-strong: #8a4a00; --accent: #a85a00;
+  --accent-bg: rgba(255, 163, 40, .16); --accent-solid: #ffb347; --on-accent: #1a1206;
+  --tac-cyan: #0088a8; --tac-cyan-bg: rgba(0, 136, 168, .1); --tac-red: #c8283c;
+  --tac-glow: rgba(255, 163, 40, .35); --tac-panel: rgba(255, 255, 255, .78);
+  --success: #1d7a4a; --success-bg: rgba(29, 122, 74, .12); --danger: #c8283c; --danger-bg: rgba(200, 40, 60, .1);
+  --warning: #946200; --warning-bg: rgba(255, 200, 80, .2); --overlay: rgba(30, 32, 48, .34);
+  --grid-line: rgba(18, 20, 40, .05); --shade: rgba(18, 20, 40, .06);
+  --shadow-lg: 0 30px 70px rgba(40, 44, 80, .18); --shadow-md: 0 12px 32px rgba(40, 44, 80, .12);
+  --hero-scrim: linear-gradient(90deg, rgba(232, 233, 239, .94), rgba(232, 233, 239, .2) 80%);
+  --hero-copy: #12131a; --hero-soft: #2e3140;
+  --lr-accent-rgb: 168, 90, 0;
+
+  --glass: rgba(255, 255, 255, .56); --glass-strong: rgba(255, 255, 255, .8); --glass-soft: rgba(255, 255, 255, .38);
+  --glass-hover: rgba(255, 255, 255, .72); --glass-edge: rgba(18, 20, 40, .09); --glass-edge-strong: rgba(18, 20, 40, .2);
+  --glass-shine: rgba(255, 255, 255, .85); --glass-depth: 0 20px 50px rgba(40, 44, 80, .14);
+  --prism-c: #00a3c4; --prism-v: #8b5cf6; --prism-m: #e0399f; --prism-g: #d99a00;
+  --amber-glow: rgba(255, 163, 40, .4);
+  --field-base: #e8e9ef;
+}
+:root {
+  --font-sans: "Instrument Sans", "HarmonyOS Sans SC", "MiSans", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
+  --font-serif: "Instrument Serif", "Songti SC", "Noto Serif SC", Georgia, serif;
+  --font-code: "Cascadia Mono", "JetBrains Mono", Consolas, "SFMono-Regular", monospace;
+  /* The tactical layer used monospace for numbers and labels; Obsidian sets them in the sans with tabular figures. */
+  --tac-font-display: var(--font-sans);
+  --tac-font-mono: var(--font-sans);
+  --tac-hazard: var(--prism);
+  --ease-spring: cubic-bezier(.34, 1.56, .64, 1);
+  --ease-out: cubic-bezier(.2, .8, .2, 1);
 }
 html, body, #root { background: var(--page-bg); }
-body { font-family: var(--tac-font-display); }
+body { font-family: var(--font-sans); font-variant-numeric: tabular-nums; }
 
 /* Equipment art is grayscale line art (black strokes on white). Light theme
    multiplies the white away; dark theme inverts it to light strokes and
-   screens the black away. Yellow always comes from the layout, never the art. */
+   screens the black away. */
 .equipmentVisual, .tacTileArt { mix-blend-mode: multiply; filter: none !important; }
-:root[data-theme="dark"] .equipmentVisual, :root[data-theme="dark"] .tacTileArt { filter: invert(1) brightness(.78) !important; mix-blend-mode: screen; }
+:root[data-theme="dark"] .equipmentVisual, :root[data-theme="dark"] .tacTileArt { filter: invert(1) brightness(.7) sepia(.15) hue-rotate(190deg) !important; mix-blend-mode: screen; }
 /* Stand-in scene photos (old colour art) are desaturated until the refined
    scenes arrive; tacticalArt.js only tags the placeholders. */
 .tacScenePlaceholder { filter: grayscale(.9) contrast(.82) brightness(.85); }

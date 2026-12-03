@@ -1,0 +1,252 @@
+/* The big-screen page (living-room.html) in the obsidian look. Loaded by
+   living-room-main.jsx after obsidian-base.css, over living-room.css (which
+   sits in @layer legacy, so plain rules here win) and industrial.css.
+   The player keeps its own dark palette: it plays over black video in
+   either theme, so the token mapping below stops at the browse, sign-in and
+   boot screens. */
+
+:root {
+  --lr-accent: #ffb347;
+  --lr-accent-rgb: 255, 179, 71;
+  --lr-focus-ring: rgba(255, 179, 71, .7);
+  --lr-topbar-h: 76px;
+  --lr-gutter: clamp(24px, 3.4vw, 56px);
+}
+.lrBrowse, .lrLogin, .lrBoot {
+  --lr-text: var(--text);
+  --lr-text-sub: var(--text-soft);
+  --lr-text-muted: var(--text-faint);
+  --lr-border: var(--glass-edge);
+  --lr-surface: var(--glass-strong);
+  --lr-surface-2: color-mix(in srgb, var(--text) 6%, transparent);
+  --lr-surface-3: color-mix(in srgb, var(--text) 9%, transparent);
+  --lr-bg: transparent;
+  color: var(--text);
+  font-family: var(--font-sans);
+}
+
+/* ---------- Top bar: the wordmark, a glass segment, quiet pills ---------- */
+.lrTopBar {
+  height: var(--lr-topbar-h); min-height: var(--lr-topbar-h); padding: 0 var(--lr-gutter); gap: 18px;
+  border-bottom: 0; color: var(--text);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--field-base) 72%, transparent), transparent);
+}
+.lrTopBar .lrTopBarLogo { color: var(--text); font-size: inherit; font-weight: 400; letter-spacing: 0; }
+.lrTopBar .obsWordmarkText { font-size: 26px; }
+.lrContentToggle {
+  gap: 2px; padding: 4px; border: 1px solid var(--glass-edge); border-radius: 999px;
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(18px) saturate(1.5); backdrop-filter: blur(18px) saturate(1.5);
+  box-shadow: inset 0 1px 0 var(--glass-shine);
+}
+.lrContentToggleBtn {
+  height: 38px; padding: 0 20px; border: 0; border-radius: 999px; background: transparent;
+  color: var(--text-soft); font: 600 14px var(--font-sans); letter-spacing: 0;
+}
+.lrContentToggleBtn:hover { color: var(--text); background: color-mix(in srgb, var(--text) 6%, transparent); }
+.lrContentToggleBtn.active, .lrContentToggleBtn.active:hover { background: var(--accent-solid); color: var(--on-accent); }
+.lrContentToggleBtn:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--lr-focus-ring); }
+.lrTopBarRight { gap: 10px; }
+.lrTopBarClock { margin-right: 6px; font: 400 26px/1 var(--font-serif); color: var(--text-soft); }
+.lrTopBarBtn {
+  height: 40px; padding: 0 16px; border: 1px solid var(--glass-edge); border-radius: 999px;
+  background: var(--glass-soft); color: var(--text-soft); font: 600 14px var(--font-sans);
+}
+.lrTopBarBtn:hover, .lrTopBarBtn:focus-visible, .lrTopBarBtn.active { border-color: var(--glass-edge-strong); background: var(--glass-hover); color: var(--text); }
+:is(.lrTopBar, .lrObsBar) .themeSwitch {
+  display: grid; place-items: center; width: 40px; min-width: 40px; height: 40px; padding: 0;
+  border: 1px solid var(--glass-edge); border-radius: 50%; background: var(--glass-soft); color: var(--text-soft);
+}
+:is(.lrTopBar, .lrObsBar) .themeSwitch:hover { border-color: var(--glass-edge-strong); color: var(--text); }
+.lrSettingsMenu {
+  min-width: 150px; padding: 6px; border: 1px solid var(--glass-edge-strong); border-radius: 18px;
+  background: var(--glass-strong);
+  -webkit-backdrop-filter: blur(24px) saturate(1.5); backdrop-filter: blur(24px) saturate(1.5);
+  box-shadow: var(--glass-depth);
+}
+.lrSettingsItem { padding: 10px 14px; border-radius: 12px; color: var(--text); font: 500 14px var(--font-sans); }
+.lrSettingsItem:hover, .lrSettingsItem:focus-visible { background: var(--glass-hover); outline: none; }
+.lrSettingsItemDanger { color: var(--danger); }
+.lrSettingsItemDanger:hover, .lrSettingsItemDanger:focus-visible { background: var(--danger-bg); }
+
+/* ---------- Hero: the featured file over its own cover ---------- */
+.lrHero { border: 0; border-radius: 0; background: none; }
+.lrHeroBg { opacity: 1; filter: blur(2px) brightness(.62) saturate(1.15); }
+.lrHeroBg, .lrHeroBgVideo, .lrHeroOverlay {
+  -webkit-mask: linear-gradient(180deg, #000 52%, transparent 98%); mask: linear-gradient(180deg, #000 52%, transparent 98%);
+}
+.lrHeroOverlay {
+  opacity: 1;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--field-base) 80%, transparent), color-mix(in srgb, var(--field-base) 40%, transparent) 48%, transparent 78%);
+}
+/* No cover: drop the dimming overlay so the light field shows, and let a large
+   media orb hold the right side until a cover (or the preview video) arrives. */
+.lrHeroBare .lrHeroOverlay { opacity: 0; }
+.lrHeroBare .lrHeroBgVideoActive ~ .lrHeroOverlay { opacity: 1; }
+.lrHeroArt {
+  position: absolute; z-index: 1; top: var(--lr-topbar-h); right: clamp(40px, 10vw, 200px); bottom: 24px; width: clamp(200px, 26vw, 400px);
+  pointer-events: none; transition: opacity .6s var(--ease-out);
+}
+.lrHeroArt > .obsOrb { --orb: min(100%, 340px); }
+.lrHeroArt .obsOrb svg { width: 28%; height: 28%; }
+.lrHeroBgVideoActive ~ .lrHeroArt { opacity: 0; }
+.lrHeroContent { max-width: min(900px, 64vw); padding: calc(var(--lr-topbar-h) + 24px) var(--lr-gutter) 34px; gap: 14px; }
+.lrHeroLabel {
+  display: inline-flex; align-items: center; gap: 8px; align-self: flex-start; height: 30px; padding: 0 14px;
+  border: 1px solid var(--glass-edge-strong); border-radius: 999px; background: var(--glass-soft);
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  color: var(--text); font: 600 13px var(--font-sans); letter-spacing: 0; text-transform: none;
+}
+.lrHeroLabel::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--brand); box-shadow: 0 0 10px var(--brand); }
+.lrHeroTitle { max-width: none; font: 650 clamp(40px, 4.6vw, 78px)/1.08 var(--font-sans); letter-spacing: -.02em; color: var(--text); overflow-wrap: anywhere; }
+.lrHeroMeta { gap: 8px; font: 500 14px var(--font-sans); color: var(--text-soft); }
+.lrHeroMeta span { display: inline-flex; align-items: center; height: 28px; padding: 0 12px; border-radius: 999px; background: color-mix(in srgb, var(--text) 8%, transparent); }
+.lrHeroCTA {
+  height: 52px; margin-top: 10px; padding: 0 28px; border-radius: 999px;
+  background: var(--accent-solid); color: var(--on-accent); font: 650 16px var(--font-sans);
+  box-shadow: 0 14px 32px -12px color-mix(in srgb, var(--accent-solid) 75%, transparent);
+}
+.lrHeroCTA:hover { opacity: 1; background: var(--brand-strong); }
+.lrHeroCTA:focus-visible { box-shadow: 0 0 0 3px var(--field-base), 0 0 0 5px var(--accent-solid); }
+
+/* ---------- The strip, the grid and their cards ---------- */
+.lrShelvesBottom, .lrTagFilterBar, .lrGrid, .lrInlineGrid, .lrTagFilterBarGrid { border: 0; background: transparent; color: var(--text); }
+.lrInfiniteStrip { padding: 48px var(--lr-gutter) 10px; }
+.lrInfiniteStripHint { gap: 18px; margin-bottom: 16px; font: 500 12.5px var(--font-sans); color: var(--text-faint); }
+.lrInfiniteStripHint > span:not(.lrStripCount) { display: inline-flex; align-items: center; gap: 7px; }
+.lrInfiniteStripHint kbd {
+  display: inline-grid; place-items: center; min-width: 24px; height: 22px; padding: 0 6px;
+  border: 1px solid var(--glass-edge-strong); border-bottom-width: 2px; border-radius: 7px;
+  background: color-mix(in srgb, var(--text) 5%, transparent); color: var(--text-soft); font: 600 11.5px var(--font-sans);
+}
+.lrStripCount { font-size: 13px; color: var(--text-soft); }
+.lrShelfArrow {
+  width: 48px; height: 48px; border: 1px solid var(--glass-edge-strong); border-radius: 50%;
+  background: var(--glass-strong); color: var(--text); font-size: 26px; line-height: 1;
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+}
+.lrShelfArrow:hover { border-color: var(--brand); background: var(--accent-bg); color: var(--brand); }
+
+.lrCard, .lrGridCard {
+  padding: 7px 7px 0; border: 1px solid var(--glass-edge); border-radius: 22px; color: var(--text); text-align: left;
+  background: linear-gradient(180deg, var(--glass-shine), transparent 40%), var(--glass);
+  box-shadow: inset 0 1px 0 var(--glass-shine);
+}
+.lrCard:hover, .lrGridCard:hover { border-color: var(--glass-edge-strong); }
+.lrCard:focus-visible, .lrCard.focused {
+  border-color: var(--accent-solid);
+  background: linear-gradient(180deg, var(--glass-shine), transparent 40%), var(--glass-strong);
+  box-shadow: 0 0 0 1px var(--accent-solid), 0 22px 48px -14px color-mix(in srgb, var(--accent-solid) 50%, transparent), 0 26px 56px rgba(0, 0, 0, .42);
+}
+.lrCardThumb { border-radius: 16px; background: color-mix(in srgb, var(--text) 5%, transparent); }
+.lrCardThumbFallback {
+  background: radial-gradient(60% 70% at 50% 40%, color-mix(in srgb, var(--prism-m) 16%, transparent), transparent 72%), color-mix(in srgb, var(--text) 3%, transparent);
+}
+.lrCardThumbFallback .obsOrb { --orb: 72px; }
+.lrCardThumbBadge, .lrCardTag {
+  border-radius: 999px; background: rgba(12, 13, 20, .62); color: #f4f2ee; font: 600 11.5px var(--font-sans);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+}
+.lrCardThumbBadge { top: 8px; right: 8px; padding: 3px 9px; }
+.lrCardTag { padding: 2px 8px; background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--text-soft); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.lrCardFavStar { top: 8px; left: 10px; color: var(--accent-solid); }
+.lrCardProgressBar { left: 10px; right: 10px; bottom: 8px; height: 4px; border-radius: 4px; background: rgba(255, 255, 255, .22); }
+.lrCardProgressInner { border-radius: 4px; background: var(--prism); }
+.lrCardRefreshBtn { border-radius: 50%; }
+.lrCardBody { padding: 12px 8px 14px; }
+.lrCardName { font: 600 15px/1.35 var(--font-sans); color: var(--text); }
+.lrCardMeta { margin-top: 5px; font: 12.5px var(--font-sans); color: var(--text-faint); }
+.lrShelfEmpty { font-size: 14px; color: var(--text-soft); }
+.lrShelfMoreCard { border: 1px dashed var(--glass-edge-strong); border-radius: 22px; background: color-mix(in srgb, var(--text) 3%, transparent); color: var(--text-soft); }
+.lrShelfMoreNum { font: 400 40px/1 var(--font-serif); }
+
+.lrTagFilterBar { gap: 8px; padding: 6px var(--lr-gutter); }
+.lrTagPill, .lrTagFilterPill {
+  height: 32px; padding: 0 14px; border: 1px solid var(--glass-edge); border-radius: 999px;
+  background: var(--glass-soft); color: var(--text-soft); font: 600 13px var(--font-sans);
+}
+.lrTagPill:hover, .lrTagFilterPill:hover { border-color: var(--glass-edge-strong); color: var(--text); }
+.lrTagPill.active, .lrTagFilterPill.active { border-color: var(--accent-solid); background: var(--accent-solid); color: var(--on-accent); }
+.lrTagSearchInput, .lrTagFilterInput {
+  height: 32px; padding: 0 14px; border: 1px solid var(--glass-edge-strong); border-radius: 999px;
+  background: color-mix(in srgb, var(--text) 5%, transparent); color: var(--text); font: 13px var(--font-sans);
+}
+.lrTagSearchInput:focus { border-color: var(--brand); }
+
+.lrGridTopBar { gap: 14px; padding: calc(var(--lr-topbar-h) + 6px) var(--lr-gutter) 16px; border-bottom: 1px solid var(--glass-edge); }
+.lrGridSearch {
+  width: min(560px, 100%); height: 46px; padding: 0 20px; border: 1px solid var(--glass-edge-strong); border-radius: 999px;
+  background: color-mix(in srgb, var(--text) 5%, transparent); color: var(--text); font: 15px var(--font-sans);
+}
+.lrGridSearch:focus { outline: none; border-color: var(--brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 20%, transparent); }
+.lrGridCount { font-size: 13px; color: var(--text-soft); }
+.lrGridBody { padding-inline: var(--lr-gutter); }
+.lrGridEmpty { color: var(--text-soft); }
+.lrInlineGrid .lrPlayerBackBtn {
+  height: 42px; padding: 0 18px; border: 1px solid var(--glass-edge-strong); border-radius: 999px;
+  background: var(--glass-soft); color: var(--text); font: 600 14px var(--font-sans);
+}
+.lrInlineGrid .lrPlayerBackBtn:hover { background: var(--glass-hover); }
+
+/* ---------- Anime mode: the app's anime page (rules in obsidian.css 4f)
+   under the top bar, on the field. ---------- */
+.lrAnimeContent { padding: var(--lr-topbar-h) 0 24px; }
+.lrAnimeContent :is(.moduleHeading, .animePageTabBar, .animeContent) { padding-inline: var(--lr-gutter); }
+.lrAnimeContent .moduleHeading { padding-top: 18px; }
+.lrAnimeContent .animePage { border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+
+/* ---------- Player: dark glass on black, whatever the theme ---------- */
+.lrPlayer .lrPlayerBackBtn {
+  height: 42px; padding: 0 18px; border: 1px solid rgba(255, 255, 255, .18); border-radius: 999px;
+  background: rgba(18, 19, 28, .55); color: #f4f2ee; font: 600 14px var(--font-sans);
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+}
+.lrPlayer .lrPlayerBackBtn:hover { background: rgba(40, 42, 56, .7); }
+.lrPlayerFileName { font: 600 16px var(--font-sans); }
+.lrQualityMenu { border-radius: 16px; }
+.lrQualityItem { border-radius: 10px; }
+
+/* ---------- Sign-in and boot ---------- */
+.lrLogin, .lrBoot { background: transparent; }
+.lrObsBar {
+  position: absolute; top: 0; left: 0; right: 0; z-index: 2;
+  display: flex; align-items: center; justify-content: space-between; padding: 18px var(--lr-gutter);
+}
+.lrLoginCard {
+  position: relative; z-index: 1; width: min(420px, calc(100% - 40px)); gap: 18px; padding: 34px 32px 30px;
+  border: 1px solid var(--glass-edge); border-radius: 30px; color: var(--text);
+  background: linear-gradient(180deg, var(--glass-shine), transparent 30%), var(--glass);
+  -webkit-backdrop-filter: blur(28px) saturate(1.6); backdrop-filter: blur(28px) saturate(1.6);
+  box-shadow: inset 0 1px 0 var(--glass-shine), var(--glass-depth);
+  animation: lrObsRise .8s .1s var(--ease-out) backwards;
+}
+.lrLoginTitle { font: 400 48px/1 var(--font-serif); letter-spacing: -.02em; color: var(--text); }
+.lrLoginSub { margin-top: 10px; font-size: 14px; line-height: 1.6; color: var(--text-soft); }
+.lrLoginLabel { font: 600 13px var(--font-sans); color: var(--text-soft); }
+.lrLoginInput {
+  height: 48px; min-height: 48px; padding: 0 16px; border: 1px solid var(--glass-edge-strong); border-radius: 14px;
+  background: color-mix(in srgb, var(--text) 5%, transparent); color: var(--text); font: 15px var(--font-sans);
+}
+.lrLoginInput:focus { outline: none; border-color: var(--brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 20%, transparent); }
+.lrLoginBtn { height: 50px; min-height: 50px; border-radius: 999px; background: var(--accent-solid); color: var(--on-accent); font: 650 16px var(--font-sans); }
+.lrLoginBtn:hover:not(:disabled) { opacity: 1; background: var(--brand-strong); }
+.lrLoginError { color: var(--danger); }
+.lrLoginHint .lrTopBarBtn { height: 36px; border-color: transparent; background: transparent; }
+.lrLoginHint .lrTopBarBtn:hover { border-color: var(--glass-edge); background: var(--glass-soft); }
+.lrBootSpinner { border: 3px solid color-mix(in srgb, var(--text) 12%, transparent); border-top-color: var(--accent-solid); }
+.lrBootTitle { font: 600 20px var(--font-sans); color: var(--text); }
+.lrBootSub { font-size: 14px; color: var(--text-faint); }
+
+/* Transform only: opacity on the pane would cut its blur off from the field. */
+@keyframes lrObsRise { from { transform: translateY(22px) scale(.985); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .lrLoginCard { animation: none; }
+}
+
+@media (max-width: 760px) {
+  .lrTopBar { flex-wrap: wrap; height: auto; padding: 12px 16px; }
+  .lrTopBar .obsWordmarkText { font-size: 22px; }
+  .lrTopBarClock { display: none; }
+  .lrHeroContent { max-width: none; }
+  .lrHeroArt { display: none; }
+}

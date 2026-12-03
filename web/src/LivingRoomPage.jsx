@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { apiRequest } from "./api.js";
 import { ThemeSwitch } from "./ui/ThemeProvider";
-import { PageMasthead } from "./ui/IndustrialChrome";
+import { Wordmark } from "./ui/ObsidianShell";
 import { EquipmentVisual } from "./ui/OperationsDisplay";
 import { P2PBridgePool } from "./webrtc.js";
 import VideoPlayerControls, { VideoDanmakuComposer } from "./components/VideoPlayerControls";
@@ -324,7 +324,7 @@ function InfiniteStrip({ files, thumbMap: tmap, continueMap, focusedId, onPlay, 
   return (
     <div className="lrInfiniteStrip">
       <div className="lrInfiniteStripHint">
-        <span>← → 选择</span><span>↓ 展开搜索</span><span>Enter 播放</span>
+        <span><kbd>← →</kbd>选择</span><span><kbd>↓</kbd>展开搜索</span><span><kbd>Enter</kbd>播放</span>
         <span className="lrStripCount">{files.length} 项</span>
       </div>
       <div className="lrShelfTrackWrap">
@@ -617,6 +617,7 @@ export default function LivingRoomPage() {
     }
     return heroFile;
   }, [focusedFileId, playableFiles, heroFile]);
+  const heroCover = heroDisplayFile ? thumbMap[thumbKey(heroDisplayFile)]?.url || "" : "";
 
   const continueMap = useMemo(() => {
     const m = {};
@@ -1686,7 +1687,7 @@ export default function LivingRoomPage() {
   if (pageState === "share-player" && !playingFile) {
     return (
       <div className="lrBoot" role="status" aria-live="polite">
-        <PageMasthead section="MEDIA TERMINAL / 大屏媒体库" />
+        <header className="lrObsBar"><Wordmark /><ThemeSwitch compact /></header>
         <div className="lrBootSpinner" />
         <div className="lrBootTitle">正在启动大屏播放…</div>
         <div className="lrBootSub">{shareMode?.file?.name || "加载中"}</div>
@@ -1698,7 +1699,7 @@ export default function LivingRoomPage() {
   if (pageState === "booting" || pageState === "loading-library") {
     return (
       <div className="lrBoot" role="status" aria-live="polite">
-        <PageMasthead section="MEDIA TERMINAL / 大屏媒体库" />
+        <header className="lrObsBar"><Wordmark /><ThemeSwitch compact /></header>
         <div className="lrBootSpinner" />
         <div className="lrBootTitle">
           {pageState === "booting" ? "正在连接…" : "正在加载媒体库…"}
@@ -1712,7 +1713,7 @@ export default function LivingRoomPage() {
   if (pageState === "error") {
     return (
       <div className="lrBoot">
-        <PageMasthead section="MEDIA TERMINAL / 大屏媒体库" />
+        <header className="lrObsBar"><Wordmark /><ThemeSwitch compact /></header>
         <div style={{ fontSize: "2rem" }}>⚠</div>
         <div className="lrBootTitle">加载失败</div>
         <div className="lrBootSub">请检查网络或重新登录</div>
@@ -1732,11 +1733,11 @@ export default function LivingRoomPage() {
   if (pageState === "login") {
     return (
       <div className="lrLogin">
-        <PageMasthead section="MEDIA TERMINAL / 大屏媒体库" />
+        <header className="lrObsBar"><Wordmark /><ThemeSwitch compact /></header>
         <div className="lrLoginCard">
           <div>
             <div className="lrLoginTitle">NAS Bridge</div>
-            <div className="lrLoginSub">大屏纯享页 — 请先登录</div>
+            <div className="lrLoginSub">登录后即可在大屏上浏览、播放你的媒体。</div>
           </div>
           <div className="lrLoginField">
             <label className="lrLoginLabel" htmlFor="lr-email">邮箱</label>
@@ -2019,8 +2020,7 @@ export default function LivingRoomPage() {
       <div className="lrBrowse" ref={browseDivRef} aria-hidden={showPlayer}>
         {/* TopBar */}
         <header className="lrTopBar">
-          <ThemeSwitch compact />
-          <span className="lrTopBarLogo">▶ NAS</span>
+          <Wordmark className="lrTopBarLogo" />
           <div className="lrTopBarCenter">
             <div className="lrContentToggle" role="tablist">
               <button
@@ -2045,13 +2045,14 @@ export default function LivingRoomPage() {
           </div>
           <div className="lrTopBarRight">
             <LiveClock />
+            <ThemeSwitch compact />
             <button
               type="button"
               className="lrTopBarBtn"
               title="切换到主页"
               aria-label="切换到主页"
               onClick={() => { const w = window.open("/", "nas_main"); w?.focus(); }}
-            >⊡ 主页</button>
+            >主页</button>
             <div className="lrTopBarSettings">
               <button
                 type="button"
@@ -2076,11 +2077,11 @@ export default function LivingRoomPage() {
           <>
             {/* Hero 区（strip 模式下显示）*/}
             {browseMode === "strip" && (
-              <div className="lrHero">
-                {heroDisplayFile && thumbMap[thumbKey(heroDisplayFile)]?.url && (
+              <div className={`lrHero${heroCover ? "" : " lrHeroBare"}`}>
+                {heroCover && (
                   <div
                     className="lrHeroBg"
-                    style={{ backgroundImage: `url(${thumbMap[thumbKey(heroDisplayFile)].url})` }}
+                    style={{ backgroundImage: `url(${heroCover})` }}
                   />
                 )}
                 {/* 背景视频：选中超过1秒后替代封面图 */}
@@ -2093,6 +2094,8 @@ export default function LivingRoomPage() {
                   aria-hidden="true"
                 />
                 <div className="lrHeroOverlay" />
+                {/* No cover yet: the same glass orb the cards use, at hero size. */}
+                {!heroCover && heroDisplayFile && <EquipmentVisual kind="media" className="lrHeroArt" />}
                 {heroDisplayFile && (
                   <div className="lrHeroContent">
                     <span className="lrHeroLabel">

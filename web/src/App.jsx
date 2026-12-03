@@ -12,8 +12,7 @@ import {
   Option,
   Spinner,
   Subtitle1,
-  Text,
-  Title3
+  Text
 } from "@fluentui/react-components";
 import {
   AddRegular,
@@ -33,6 +32,7 @@ import {
   FilterRegular,
   FolderAddRegular,
   FolderOpenRegular,
+  GlobeRegular,
   GridRegular,
   MoreHorizontalRegular,
   PlayRegular,
@@ -60,8 +60,15 @@ import ReactMarkdown from "react-markdown";
 import AccessPage from "./ui/AccessPage";
 import { OperationsOverview, NodeTopology, TransferDisplay, FieldArtwork, FileTypeVisual, EquipmentVisual } from "./ui/OperationsDisplay";
 import { ThemeSwitch } from "./ui/ThemeProvider";
-import { BridgeMark } from "./ui/IndustrialChrome";
-import { HudClock, HudTicker, TacticalStage, TacticalStatusBar } from "./ui/TacticalChrome";
+import { Wordmark, StatusCapsule, NavDock, ObsidianStage } from "./ui/ObsidianShell";
+import { setFieldMode } from "./fx/LightField";
+import AsciiImage from "./fx/AsciiImage";
+import MorphTip from "./fx/MorphTip";
+import RouteDiagram from "./fx/RouteDiagram";
+import { ToastGlyph } from "./fx/Glyphs";
+import { playWarp } from "./fx/warp";
+import { CubeLoader } from "./fx/CubeDial";
+import { ExplorerGlobe } from "./fx/SphereGallery";
 import remarkGfm from "remark-gfm";
 
 const PreviewModal = lazy(() => import("./components/PreviewModal"));
@@ -612,6 +619,8 @@ export default function App() {
   const [shareLoading, setShareLoading] = useState(false);
   const [toasts, setToasts] = useState([]);
   const [viewMode, setViewMode] = useState("grid");
+  // Photo folders open as the sphere gallery until the user picks a view by hand.
+  const viewModePickedRef = useRef(false);
   const [uploadOpen, setUploadOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [profileSaving, setProfileSaving] = useState(false);
@@ -963,6 +972,17 @@ export default function App() {
     },
     [tagFilter, filteredOnlineFiles, explorerFolderEntries, currentFolderFiles]
   );
+  // A photo folder (a dozen pictures or more, most of what is in it) opens as
+  // the sphere gallery; leaving it goes back to the grid. A view picked by
+  // hand wins for the rest of the session.
+  const photoFolder = useMemo(() => {
+    const images = currentExplorerEntries.filter((entry) => entry.kind === "file" && isImageMime(entry.file.mimeType)).length;
+    return images >= 12 && images >= currentExplorerEntries.length * 0.7;
+  }, [currentExplorerEntries]);
+  useEffect(() => {
+    if (viewModePickedRef.current) return;
+    setViewMode((mode) => (photoFolder ? "globe" : mode === "globe" ? "grid" : mode));
+  }, [photoFolder, currentExplorerPath]);
   const explorerBreadcrumbs = useMemo(() => {
     const segments = getPathSegments(currentExplorerPath);
     return segments.map((segment, index) => ({
@@ -1313,11 +1333,11 @@ export default function App() {
   }
 
   function renderOverviewPage() {
-    return <OperationsOverview onlineCount={onlineCount} clients={clients} files={files.length} shares={shares.length}
+    return <OperationsOverview onlineCount={onlineCount} clients={clients} files={files.length} fileList={files} shares={shares.length}
       uploads={visibleUploadJobs.length} downloads={downloadingCount} wsState={diagnostics.wsState}
       lastRefresh={formatRelativeTime(lastRefreshAt)} onUpload={() => setUploadOpen(true)}
       onDiagnostics={() => setDiagnosticsOpen(true)} onRefresh={() => refreshAll()} onNavigate={handleWorkspaceTabSelect}
-      moduleIndex={Object.fromEntries(workspaceTabs.map((tab, index) => [tab.id, String(index + 1).padStart(2, "0")]))} />;
+      userName={user?.displayName || ""} tabs={workspaceTabs} />;
   }
 
   function renderTerminalsPage() {
@@ -1386,7 +1406,7 @@ export default function App() {
 
           <div className="miniList shareMiniList workspaceList">
             {shares.map((share) => (
-              <div key={share.id} className="miniListRow shareMiniRow shareManagerRow">
+              <div key={share.id} className={`miniListRow shareMiniRow shareManagerRow${isShareValid(share.status) ? "" : " revoked"}`} data-fx-tilt>
                 <EquipmentVisual kind="share" className="shareManagerArtwork" />
                 <div className="miniListMain shareMiniMain shareManagerMain">
                   <div className="shareManagerTitleRow">
@@ -1444,7 +1464,7 @@ export default function App() {
           <FieldArtwork label="ACCESS CONTROL / AUTHORIZED PERSONNEL" compact />
           <div className="workspacePageHeader">
             <div className="workspacePageTitleBlock">
-              <Subtitle1>后台管理 - 用户</Subtitle1>
+              <Subtitle1>用户管理</Subtitle1>
               <Caption1>查看当前系统用户、角色与邮箱信息。</Caption1>
             </div>
             <div className="workspacePageActions">
@@ -1453,9 +1473,10 @@ export default function App() {
           </div>
           <div className="adminList workspaceList">
             {users.map((item) => (
-              <div key={item.id} className="simpleRow">
+              <div key={item.id} className="simpleRow obsPersonRow">
+                <span className="obsInitial" aria-hidden="true">{(item.displayName || item.email || "?").slice(0, 1).toUpperCase()}</span>
                 <div>
-                  <div className="fileName">{item.displayName} · {item.role}</div>
+                  <div className="fileName">{item.displayName}<span className={`obsRolePill ${item.role === "admin" ? "admin" : ""}`}>{item.role === "admin" ? "管理员" : "成员"}</span></div>
                   <div className="fileSub">{item.email}</div>
                 </div>
               </div>
@@ -1474,7 +1495,7 @@ export default function App() {
           <FieldArtwork label="NODE CONTROL / RELAY STATION" compact kind="node" />
           <div className="workspacePageHeader">
             <div className="workspacePageTitleBlock">
-              <Subtitle1>后台管理 - 存储终端</Subtitle1>
+              <Subtitle1>终端管理</Subtitle1>
               <Caption1>管理终端启停、路由连接和全角色重连。</Caption1>
             </div>
             <div className="workspacePageActions">
@@ -1490,11 +1511,11 @@ export default function App() {
                   <div className="fileName">{item.name || item.id}</div>
                   <div className="fileSub">ID: {item.id}</div>
                   <div className="fileSub">
-                    状态: {item.status} · 心跳: {formatRelativeTime(item.lastHeartbeatAt)} · 路由: {diagnostics.clients[item.id]?.route || "unknown"}
+                    心跳 {formatRelativeTime(item.lastHeartbeatAt)} · 路由 {diagnostics.clients[item.id]?.route || "未连接"}
                   </div>
                 </div>
                 <div className="row">
-                  <Badge appearance="outline" color={getClientStatusColor(item.status)}>{item.status}</Badge>
+                  <Badge appearance="outline" color={getClientStatusColor(item.status)}>{{ online: "在线", offline: "离线", disabled: "停用" }[item.status] || item.status}</Badge>
                   <Button size="small" onClick={() => Promise.all(["download", "upload", "preview", "control"].map((role) => p2p?.connectToPeer(item.id, role)))}>全部重连</Button>
                   <Button size="small" onClick={() => changeClientStatus(item.id, "online")}>启用</Button>
                   <Button size="small" onClick={() => changeClientStatus(item.id, "disabled")}>禁用</Button>
@@ -1579,26 +1600,20 @@ export default function App() {
                 >
                   <FolderAddRegular />
                 </button>
-                <span className="tacToolSep" aria-hidden="true" />
-                <button
-                  type="button"
-                  className={`iconActionButton explorerToolbarButton${viewMode === "grid" ? " active" : ""}`}
-                  title="图标模式"
-                  aria-label="图标模式"
-                  onClick={() => setViewMode("grid")}
-                >
-                  <GridRegular />
-                </button>
-                <button
-                  type="button"
-                  className={`iconActionButton explorerToolbarButton${viewMode === "details" ? " active" : ""}`}
-                  title="列表模式"
-                  aria-label="列表模式"
-                  onClick={() => setViewMode("details")}
-                >
-                  <TextBulletListLtrRegular />
-                </button>
-                <span className="tacToolSep" aria-hidden="true" />
+                <div className="obsSegment" role="group" aria-label="展示模式">
+                  {[["grid", "网格", <GridRegular key="i" />], ["details", "列表", <TextBulletListLtrRegular key="i" />], ["globe", "球形", <GlobeRegular key="i" />]].map(([mode, label, icon]) => (
+                    <button
+                      key={mode}
+                      type="button"
+                      className={`obsSegmentItem${viewMode === mode ? " active" : ""}`}
+                      aria-pressed={viewMode === mode}
+                      data-tip={mode === "globe" ? "球形相册：图片目录会自动用它打开" : undefined}
+                      onClick={() => { viewModePickedRef.current = true; setViewMode(mode); }}
+                    >
+                      {icon}<span>{label}</span>
+                    </button>
+                  ))}
+                </div>
                 <div className="filterToggleWrap">
                   <button
                     type="button"
@@ -1808,7 +1823,7 @@ export default function App() {
                       <VideoHoverPreview file={entry.file} p2p={p2p} enabled={isVideoMime(entry.file.mimeType)}>
                         <div className="thumbShell">
                           <button className="thumbButton" onClick={() => preview(entry.file)}>
-                            {thumbMap[getThumbKey(entry.file)]?.url ? <img src={thumbMap[getThumbKey(entry.file)].url} className="thumbImg" /> : <FileTypeVisual mime={entry.file.mimeType} label={isUploadingFile(entry.file) ? "上传中" : isImageMime(entry.file.mimeType) ? "图片" : isVideoMime(entry.file.mimeType) ? "视频" : "文件"} />}
+                            {thumbMap[getThumbKey(entry.file)]?.url ? <AsciiImage src={thumbMap[getThumbKey(entry.file)].url} className="thumbImg" reveal={thumbMap[getThumbKey(entry.file)].fresh} revealKey={getThumbKey(entry.file)} /> : <FileTypeVisual mime={entry.file.mimeType} label={isUploadingFile(entry.file) ? "上传中" : isImageMime(entry.file.mimeType) ? "图片" : isVideoMime(entry.file.mimeType) ? "视频" : "文件"} />}
                           </button>
                           {renderSelectionToggle(entry.file)}
                           {(entry.file.tags || []).length > 0 && (
@@ -1840,6 +1855,7 @@ export default function App() {
             </>
           )}
 
+          {viewMode === "globe" && <ExplorerGlobe entries={currentExplorerEntries} thumbMap={thumbMap} getThumbKey={getThumbKey} isImage={isImageMime} onOpen={preview} onExit={() => { viewModePickedRef.current = true; setViewMode("grid"); }} />}
           {viewMode === "grid" && (
             <div
               className="fileList fileGridScroller"
@@ -1862,29 +1878,27 @@ export default function App() {
                     </button>
                   </div>
                 ))}
-                {currentExplorerEntries.map((entry, entryIndex) => entry.kind === "folder" ? (
-                  <div key={entry.key} className={`gridItem folderGridItem tacFileCard${actionStripKey === entry.key ? " stripOpen" : ""}`} onClick={() => openExplorerFolder(entry.folder.path)}>
+                {currentExplorerEntries.map((entry) => entry.kind === "folder" ? (
+                  <div key={entry.key} className={`gridItem folderGridItem tacFileCard${actionStripKey === entry.key ? " stripOpen" : ""}`} data-fx-tilt onClick={() => openExplorerFolder(entry.folder.path)}>
                     <button className="gridThumb folderGridThumb" onClick={(event) => { event.stopPropagation(); openExplorerFolder(entry.folder.path); }} aria-label={`进入目录 ${entry.folder.name}`}>
                       <div className="thumbFallback folderThumbFallback">
                         <FolderOpenRegular className="folderCoverIcon folderCoverIconLarge" />
                       </div>
                     </button>
-                    <span className="tacPlate">DIR</span>
                     <div className="tacCardInfo">
                       <div className="gridName" title={entry.folder.name}>{entry.folder.name}</div>
                       <Caption1 className="gridMetaLine"><span className="tacNum">{entry.folder.fileCount}</span> 个文件 · <span className="tacNum">{formatBytes(entry.folder.totalBytes)}</span></Caption1>
                     </div>
                     <div className="tacCardFoot">
                       {renderCardKeys(entry.key, { label: "进入", icon: <ArrowRightRegular />, onClick: () => openExplorerFolder(entry.folder.path) })}
-                      <span className="tacSerial" aria-hidden="true">D-{String(entryIndex + 1).padStart(3, "0")}</span>
                     </div>
                     <div className="tacStrip">{renderFolderActionTray(entry.folder)}</div>
                   </div>
                 ) : (
-                  <div key={entry.key} className={`gridItem tacFileCard${actionStripKey === entry.key ? " stripOpen" : ""}`} onClick={() => preview(entry.file)}>
+                  <div key={entry.key} className={`gridItem tacFileCard${actionStripKey === entry.key ? " stripOpen" : ""}`} data-fx-tilt onClick={() => preview(entry.file)}>
                     <VideoHoverPreview file={entry.file} p2p={p2p} enabled={isVideoMime(entry.file.mimeType)} className="fileVisualShell">
                       <button className="gridThumb" onClick={(event) => { event.stopPropagation(); preview(entry.file); }} aria-label={`预览 ${entry.file.name}`}>
-                        {thumbMap[getThumbKey(entry.file)]?.url ? <img src={thumbMap[getThumbKey(entry.file)].url} className="thumbImg" /> : <FileTypeVisual mime={entry.file.mimeType} label={isUploadingFile(entry.file) ? "上传中" : isImageMime(entry.file.mimeType) ? "图片" : isVideoMime(entry.file.mimeType) ? "视频" : "文件"} />}
+                        {thumbMap[getThumbKey(entry.file)]?.url ? <AsciiImage src={thumbMap[getThumbKey(entry.file)].url} className="thumbImg" reveal={thumbMap[getThumbKey(entry.file)].fresh} revealKey={getThumbKey(entry.file)} /> : <FileTypeVisual mime={entry.file.mimeType} label={isUploadingFile(entry.file) ? "上传中" : isImageMime(entry.file.mimeType) ? "图片" : isVideoMime(entry.file.mimeType) ? "视频" : "文件"} />}
                       </button>
                       {renderSelectionToggle(entry.file)}
                       {(entry.file.tags || []).length > 0 && (
@@ -1895,14 +1909,12 @@ export default function App() {
                         </div>
                       )}
                     </VideoHoverPreview>
-                    <span className="tacPlate">{getFilePlate(entry.file)}</span>
                     <div className="tacCardInfo">
                       <div className="gridName" title={entry.file.name} style={{ display: "flex", alignItems: "center", gap: 4 }}><span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{entry.file.name}</span>{entry.file.replicas?.length > 1 && <Badge style={{ flexShrink: 0 }} title={entry.file.replicas.map(f => getClientDisplayName(f.clientId)).join('、')}>{entry.file.replicas.length} 个副本</Badge>}</div>
                       <Caption1 className="gridMetaLine">{getClientDisplayName(entry.file.clientId)} · <span className="tacNum">{formatBytes(entry.file.size)}</span> · {formatRelativeTime(getFileCreatedAt(entry.file))}</Caption1>
                     </div>
                     <div className="tacCardFoot">
                       {renderCardKeys(entry.key, getPrimaryFileAction(entry.file))}
-                      <span className="tacSerial" aria-hidden="true">F-{String(entryIndex + 1).padStart(3, "0")}</span>
                     </div>
                     <div className="tacStrip">{renderFileActionTray(entry.file)}</div>
                   </div>
@@ -1981,14 +1993,14 @@ export default function App() {
     }
     if (activeWorkspaceTab === "tv") {
       return (
-        <Suspense fallback={<Spinner size="large" />}>
+        <Suspense fallback={<CubeLoader label="正在载入电视直播" />}>
           <TVStream authToken={token} setMessage={setMessage} />
         </Suspense>
       );
     }
     if (activeWorkspaceTab === "anime") {
       return (
-        <Suspense fallback={<Spinner size="large" />}>
+        <Suspense fallback={<CubeLoader label="正在载入番剧" />}>
           <AnimePage authToken={token} p2p={p2p} clients={clients} />
         </Suspense>
       );
@@ -2515,7 +2527,7 @@ export default function App() {
       : "P2P 上传";
     const targetPath = safeJob.path || safeJob.relativePath || "-";
     return (
-      <div key={`${kind}-${safeJob.id || safeJob.relativePath || safeJob.fileName || "unknown"}`} className={`miniListRow queueRow transferQueueRow ${kind === "download" ? "downloadTransferRow" : "uploadTransferRow"}`}>
+      <div key={`${kind}-${safeJob.id || safeJob.relativePath || safeJob.fileName || "unknown"}`} className={`miniListRow queueRow transferQueueRow fxBeam ${kind === "download" ? "downloadTransferRow" : "uploadTransferRow"}`}>
         <div className="miniListMain">
           <div className="transferQueueHeader">
             <div className="transferQueueTitleBlock">
@@ -2523,8 +2535,8 @@ export default function App() {
               <Caption1 className="transferQueuePath" title={targetPath}>{targetPath}</Caption1>
             </div>
             <div className="transferQueueBadges">
-              <Badge appearance="outline" color={kind === "download" ? "informative" : "success"}>{subStatus}</Badge>
-              <Badge appearance="outline" color="informative">{typeof safeJob.progress === "number" ? `${safeJob.progress}%` : "-"}</Badge>
+              <span className={`obsQueueState ${kind}`}>{subStatus}</span>
+              <span className="obsQueuePct obsSerif">{typeof safeJob.progress === "number" ? `${safeJob.progress}%` : "-"}</span>
             </div>
           </div>
           <div className="transferQueueFacts">
@@ -2541,7 +2553,7 @@ export default function App() {
             <Caption1>下行 {formatSpeed(diag.currentRecvBps || 0)}</Caption1>
             <Caption1>上行 {formatSpeed(diag.currentSendBps || 0)}</Caption1>
           </div>
-          <div className="uploadProgressBar">
+          <div className="uploadProgressBar obsQueueBar">
             <div className="uploadProgressInner" style={{ width: `${progress}%` }} />
           </div>
         </div>
@@ -2792,6 +2804,7 @@ export default function App() {
         body: { email, password }
       });
       localStorage.setItem("nas_token", data.token);
+      playWarp();
       setToken(data.token);
       setMessage("登录成功");
     } catch (error) {
@@ -2806,6 +2819,7 @@ export default function App() {
         body: { email, password, displayName }
       });
       localStorage.setItem("nas_token", data.token);
+      playWarp();
       setToken(data.token);
       setMessage("注册成功");
     } catch (error) {
@@ -3080,7 +3094,7 @@ export default function App() {
       }
 
       if (isImageMime(file.mimeType) || isVideoMime(file.mimeType)) {
-        setThumbMap((prev) => ({ ...prev, [thumbKey]: { url: thumbUrl, persisted } }));
+        setThumbMap((prev) => ({ ...prev, [thumbKey]: { url: thumbUrl, persisted, fresh: true } }));
       }
       thumbnailRetry.current[thumbKey] = 0;
     } catch {
@@ -4199,13 +4213,6 @@ export default function App() {
     );
   }
 
-  function getFilePlate(file) {
-    if (isVideoMime(file.mimeType)) return "VIDEO";
-    if (isAudioMime(file.mimeType)) return "AUDIO";
-    if (isImageMime(file.mimeType)) return "IMAGE";
-    return "DOC";
-  }
-
   function toggleActionStrip(key) {
     setActionStripKey((prev) => (prev === key ? null : key));
   }
@@ -4280,6 +4287,7 @@ export default function App() {
               }
             }}
           >
+            <ToastGlyph intent={toast.intent} duration={toast.intent === "error" ? 5600 : 3600} />
             <div className="toastBody">
               <Caption1>{toast.intent === "error" ? "错误" : toast.intent === "success" ? "已完成" : toast.intent === "warning" ? "注意" : "状态"}</Caption1>
               <Text>{toast.text}</Text>
@@ -4344,6 +4352,16 @@ export default function App() {
       mobilePageContentRef.current.scrollTop = listScrollTop;
     }
   }, [activeWorkspaceTab, isMobile]);
+
+  // Each module has its own light-field palette (fx/LightField.jsx); signed out, the access palette.
+  useEffect(() => {
+    if (!token || !user) {
+      setFieldMode("access");
+      return;
+    }
+    const page = activeWorkspaceTab === "more" ? moreNavigatedTab || "overview" : activeWorkspaceTab;
+    setFieldMode(page.startsWith("admin") ? "admin" : page);
+  }, [token, user, activeWorkspaceTab, moreNavigatedTab]);
 
   if (!token || !user) {
     return <AccessPage mode={authMode} setMode={setAuthMode} email={email} setEmail={setEmail}
@@ -4921,6 +4939,7 @@ export default function App() {
                           <Badge appearance="outline" color={getRouteColor(diag)}>{routeLabel}</Badge>
                         </div>
                       </div>
+                      <RouteDiagram diag={diag} wsState={diagnostics.wsState} nodeName={client.name || client.id} />
                       <div className="diagMetaGrid compact">
                         <Caption1>最近心跳: {formatRelativeTime(client.lastHeartbeatAt)}</Caption1>
                         <Caption1>总重试: {diag.retries || 0}</Caption1>
@@ -5049,7 +5068,7 @@ export default function App() {
     if (activeWorkspaceTab === "overview") return renderOverviewPage();
     if (activeWorkspaceTab === "tv") {
       return (
-        <Suspense fallback={<Spinner size="large" />}>
+        <Suspense fallback={<CubeLoader label="正在载入电视直播" />}>
           <TVStream authToken={token} setMessage={setMessage} />
         </Suspense>
       );
@@ -5077,7 +5096,7 @@ export default function App() {
         {tabId === "terminals"     && renderTerminalsPage()}
         {tabId === "admin-users"   && renderAdminUsersPage()}
         {tabId === "admin-clients" && renderAdminClientsPage()}
-        {tabId === "anime" && <Suspense fallback={<Spinner size="large" />}><AnimePage authToken={token} p2p={p2p} clients={clients} /></Suspense>}
+        {tabId === "anime" && <Suspense fallback={<CubeLoader label="正在载入番剧" />}><AnimePage authToken={token} p2p={p2p} clients={clients} /></Suspense>}
       </div>
     );
   }
@@ -5085,7 +5104,7 @@ export default function App() {
   function renderMobileLayout() {
     const activeBadge = visibleUploadJobs.length + downloadingCount;
     return (
-      <div className="page tacPage">
+      <div className="page tacPage obsApp obsPhone">
         {renderToastViewport()}
         {/* GlobalMusicPlayer 保持挂载以维持音频实例；手机布局作为其子节点，迷你播放条才能拿到播放器 context */}
         <GlobalMusicPlayer p2p={p2p} clients={clients} user={user} onToast={setMessage}>
@@ -5093,7 +5112,7 @@ export default function App() {
           {/* 顶栏 */}
           <header className="mobileTopbar">
             <div className="mobileTopbarBrand">
-              <BridgeMark /><Title3>NAS BRIDGE</Title3>
+              <Wordmark />
             </div>
             <div className="mobileTopbarActions">
               <ThemeSwitch compact />
@@ -5121,7 +5140,7 @@ export default function App() {
                 aria-label="上传文件"
                 onClick={() => setUploadOpen(true)}
               >
-                <ArrowDownloadRegular />
+                <ArrowDownloadRegular className="topbarUploadIcon" />
               </button>
               <button
                 type="button"
@@ -5210,52 +5229,42 @@ export default function App() {
 
   const activeTabIndex = Math.max(0, workspaceTabs.findIndex(tab => tab.id === activeWorkspaceTab));
   const activeTab = workspaceTabs[activeTabIndex] || workspaceTabs[0];
-  const activeTabNumber = String(activeTabIndex + 1).padStart(2, "0");
-  const tickerItems = [
-    `SIGNAL ${String(diagnostics.wsState || "idle").toUpperCase()}`,
-    `${onlineCount}/${clients.length} STORAGE NODES ONLINE`,
-    `${filteredOnlineFiles.length} FILES INDEXED`,
-    `${visibleUploadJobs.length} UPLOAD · ${downloadingCount} DOWNLOAD`,
-    `${shares.length} SHARE LINKS`,
-    `OPERATOR ${String(user.displayName || "").toUpperCase()}`,
-    "NAS BRIDGE // PRIVATE CLOUD RELAY"
+  const transferCount = visibleUploadJobs.length + downloadingCount;
+  // The capsule rotates through these; the clock and node count stay fixed.
+  const capsuleNotes = [
+    `已同步 ${lastRefreshAt ? formatRelativeTime(lastRefreshAt) : "--"}`,
+    `${filteredOnlineFiles.length} 个文件已索引`,
+    transferCount ? `${visibleUploadJobs.length} 个上传 · ${downloadingCount} 个下载` : "没有进行中的传输",
+    `${shares.length} 个分享链接`
   ];
+  const dockTabs = workspaceTabs.map(tab => ({ ...tab, badge: tab.id === "transfers" && transferCount ? String(transferCount) : null }));
+  const adminSplit = workspaceTabs.findIndex(tab => tab.id.startsWith("admin"));
 
   return (
     // The player wraps the page so the command center can read it; its dock is portaled to <body>.
     <GlobalMusicPlayer p2p={p2p} clients={clients} user={user} onToast={setMessage}>
-      <div className="page tacPage">
+      <div className="page tacPage obsApp">
         {renderToastViewport()}
-        <div className="shell appShell">
-          <header className="appTopbar tacTopbar">
-            <div className="topbarStart">
-              <button
-                type="button"
-                className={`workspaceFlyoutTrigger topbarFlyoutTrigger${navExpanded ? " active" : ""}`}
-                aria-label={navExpanded ? "收起工作区导航" : "展开工作区导航"}
-                title={navExpanded ? "收起工作区导航" : "展开工作区导航"}
-                onClick={() => setNavExpanded((prev) => !prev)}
-              >
-                <AppsListRegular />
-              </button>
-              <div className="brandBlock">
-                <div className="brandIdentity compact">
-                  <BridgeMark />
-                  <span className="tacBrandText"><Title3>NAS BRIDGE</Title3><small>TACTICAL STORAGE TERMINAL</small></span>
-                </div>
-              </div>
-            </div>
-            {activeTab.id === "overview" ? <HudTicker items={tickerItems} /> : (
-              <div className="tacTopTitle" key={activeTab.id}>
-                <span className="tacTopIndex">{activeTabNumber}</span>
-                <strong>{activeTab.code}</strong>
-                <span className="tacTopLabel">/ {activeTab.label}</span>
-              </div>
-            )}
-            <HudClock />
-            <div className="topbarActions">
+        <MorphTip />
+        <div className="shell appShell obsShell">
+          <header className="obsTopbar">
+            <Wordmark />
+            <StatusCapsule online={onlineCount} total={clients.length} wsState={diagnostics.wsState} notes={capsuleNotes} />
+            <div className="obsTopActions">
               <ThemeSwitch compact />
-              <button type="button" className="profileTrigger" onClick={() => setProfileOpen(true)}>
+              <button type="button" className={`iconActionButton obsTopButton${visibleUploadJobs.length ? " fxTrace" : ""}`} data-tip="上传文件" aria-label="上传文件" onClick={() => setUploadOpen(true)}>
+                <ArrowDownloadRegular className="topbarUploadIcon" />
+              </button>
+              <button type="button" className="iconActionButton obsTopButton" data-tip="同步索引" aria-label="同步索引" onClick={() => refreshAll()}>
+                {loading ? <Spinner size="tiny" /> : <ArrowSwapRegular />}
+              </button>
+              <button type="button" className="iconActionButton obsTopButton" data-tip="切换到大屏模式" aria-label="切换到大屏模式" onClick={() => { const w = window.open("/living-room.html", "nas_living_room"); w?.focus(); }}>
+                <StreamRegular />
+              </button>
+              <button type="button" className="iconActionButton obsTopButton" data-tip="退出登录" aria-label="退出" onClick={logout}>
+                <ArrowRightRegular />
+              </button>
+              <button type="button" className="profileTrigger obsProfile obsLight" onClick={() => setProfileOpen(true)}>
                 <AvatarFace
                   className="profileTriggerAvatar"
                   displayName={user.displayName}
@@ -5266,72 +5275,22 @@ export default function App() {
                   p2p={p2p}
                 />
                 <span className="profileTriggerText">
-                  <Text>{user.displayName} · {user.role === "admin" ? "管理员" : "成员"}</Text>
-                  <Caption1>{user.email}</Caption1>
+                  <Text>{user.displayName}</Text>
+                  <Caption1>{user.role === "admin" ? "管理员" : "成员"}</Caption1>
                 </span>
-              </button>
-              <button type="button" className="iconActionButton topbarIconButton" title="切换到大屏模式" aria-label="切换到大屏模式" onClick={() => { const w = window.open("/living-room.html", "nas_living_room"); w?.focus(); }}>
-                <StreamRegular />
-              </button>
-              <button type="button" className="iconActionButton topbarIconButton" title="上传文件" aria-label="上传文件" onClick={() => setUploadOpen(true)}>
-                <ArrowDownloadRegular className="topbarUploadIcon" />
-              </button>
-              <button type="button" className="iconActionButton topbarIconButton" title="同步索引" aria-label="同步索引" onClick={() => refreshAll()}>
-                {loading ? <Spinner size="tiny" /> : <ArrowSwapRegular />}
-              </button>
-              <button type="button" className="iconActionButton topbarIconButton" title="退出" aria-label="退出" onClick={logout}>
-                <ArrowRightRegular />
               </button>
             </div>
           </header>
 
-          <div className={`workspaceLayout${navExpanded ? " navExpanded" : ""}`}>
-            <aside className={`controlRail navRail tacSpine${navExpanded ? " expanded" : ""}`}>
-              <div className="workspaceNavCard">
-                <div className="workspaceNavHeader">
-                  <span className="tacSpineTitle">工作区 / MODULES</span>
-                  <span className="tacSpineSub">{String(workspaceTabs.length).padStart(2, "0")} UNITS · PRIVATE NETWORK</span>
-                </div>
-                <div className="workspaceNavList" role="tablist" aria-orientation="vertical">
-                  {workspaceTabs.map((tab, index) => (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={activeWorkspaceTab === tab.id}
-                      className={`workspaceNavButton${activeWorkspaceTab === tab.id ? " active" : ""}`}
-                      style={{ "--i": index }}
-                      onClick={() => handleWorkspaceTabSelect(tab.id)}
-                      title={tab.label}
-                    >
-                      <span className="tacNavIndex">{String(index + 1).padStart(2, "0")}</span>
-                      <span className="workspaceNavButtonMain">
-                        <span className="railSectionIcon workspaceNavIcon" aria-hidden="true">{tab.icon}</span>
-                        <span className="workspaceNavText">
-                          <span className="workspaceNavLabel">{tab.label}</span>
-                          <span className="tacNavCode">{tab.code}</span>
-                        </span>
-                      </span>
-                      <span className="tacNavMeta">{tab.meta}</span>
-                    </button>
-                  ))}
-                </div>
-                <div className="navRailFooter"><span><i className={onlineCount ? "online" : ""} /> {onlineCount} NODES ONLINE</span><span>NAS BRIDGE / NB—01</span></div>
-              </div>
-            </aside>
-
-            <main className="mainCanvas">
-              <TacticalStage key={activeTab.id} index={activeTabNumber} code={activeTab.code} label={activeTab.label} showMast={activeTab.id === "overview"}>
-                {renderActiveWorkspacePage()}
-              </TacticalStage>
-            </main>
-          </div>
+          <main className="mainCanvas obsCanvas" data-module={activeTab.id}>
+            <ObsidianStage key={activeTab.id}>
+              {renderActiveWorkspacePage()}
+            </ObsidianStage>
+          </main>
 
           {renderDialogs()}
-
         </div>
-        <TacticalStatusBar onlineCount={onlineCount} nodeTotal={clients.length} wsState={diagnostics.wsState}
-          lastRefresh={lastRefreshAt ? formatRelativeTime(lastRefreshAt) : "--"} moduleCode={activeTab.code} />
+        <NavDock tabs={dockTabs} active={activeTab.id} onSelect={handleWorkspaceTabSelect} splitAt={adminSplit} />
       </div>
     </GlobalMusicPlayer>
   );

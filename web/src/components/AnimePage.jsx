@@ -16,6 +16,8 @@ import { EquipmentVisual } from "../ui/OperationsDisplay";
 import { apiRequest } from "../api";
 import VideoPlayerControls, { VideoDanmakuComposer } from "./VideoPlayerControls";
 import VideoViewportSurface from "./VideoViewportSurface";
+import AnimeShowcase from "../fx/AnimeShowcase";
+import { AnimeTonight } from "../fx/SphereGallery";
 
 const BGM_API = "https://api.bgm.tv";
 const BGM_HEADERS = { "User-Agent": "nas-media-manager/1.0 (https://github.com)" };
@@ -1830,13 +1832,14 @@ function DetailPanel({ subjectId, authToken, onClose, onPlay }) {
 // ─── Main AnimePage ───────────────────────────────────────────────────────────
 
 const TABS = [
+  { id: "hall", label: "放映厅" },
   { id: "schedule", label: "新番时间表" },
   { id: "catalog", label: "目录" },
   { id: "search", label: "搜索番剧" },
 ];
 
 export default function AnimePage({ authToken, p2p, clients }) {
-  const [activeTab, setActiveTab] = useState("schedule");
+  const [activeTab, setActiveTab] = useState("hall");
   const [selectedSubjectId, setSelectedSubjectId] = useState(null);
   const [playerState, setPlayerState] = useState(null); // {sources,episodes,animeName,currentEp}
 
@@ -1864,7 +1867,7 @@ export default function AnimePage({ authToken, p2p, clients }) {
   return (
     <div className={`animePage${selectedSubjectId ? " hasDetail" : ""}`}>
       <div className="animeMain">
-        <header className="moduleHeading"><div><span className="industrialEyebrow">08 / MEDIA FRONTIER</span><h2>番剧</h2><p>探索放送日历，发现下一段故事。</p></div><span className="monoLabel">ENTERTAINMENT ARCHIVE</span></header>
+        <header className="moduleHeading"><div><h2>番剧</h2><p>当季热门在放映厅；想按放送日找，看新番时间表。</p></div></header>
         <div className="animePageTabBar">
           {TABS.map((tab) => (
             <button
@@ -1876,11 +1879,15 @@ export default function AnimePage({ authToken, p2p, clients }) {
               {tab.label}
             </button>
           ))}
+          <AnimeTonight fetchCalendar={fetchCalendar} fetchTrending={fetchTrending} imageOf={subjectImage} nameOf={displayName} onPick={handleSelectAnime} />
         </div>
 
         <div className="animeContent">
           {activeTab === "schedule" && (
             <ScheduleView onSelectAnime={handleSelectAnime} />
+          )}
+          {activeTab === "hall" && (
+            <AnimeShowcase fetchTrending={fetchTrending} imageOf={subjectImage} nameOf={displayName} onSelectAnime={handleSelectAnime} />
           )}
           {activeTab === "catalog" && (
             <CatalogView onSelectAnime={handleSelectAnime} />

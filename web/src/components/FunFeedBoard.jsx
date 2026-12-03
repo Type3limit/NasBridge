@@ -930,7 +930,7 @@ export default function FunFeedBoard() {
           />
         ) : (
           <>
-            {coverSrc ? <img src={coverSrc} loading="lazy" decoding="async" alt="" /> : <div className="tacFunTilePh">VIDEO</div>}
+            {coverSrc ? <img src={coverSrc} loading="lazy" decoding="async" alt="" /> : <div className="tacFunTilePh">视频</div>}
             <span className="tacFunPlay big">▶</span>
             <span className="tacFunBadge">点击播放</span>
             {cover?.duration && <span className="tacFunBadge dur">{fmtDuration(cover.duration)}</span>}
@@ -1026,7 +1026,7 @@ export default function FunFeedBoard() {
                   onError={() => setBrokenKeys((prev) => new Set(prev).add(tileKey))}
                 />
               ) : (
-                <div className="tacFunTilePh">{broken ? "加载失败" : m.kind === "image" ? "IMG" : "VIDEO"}</div>
+                <div className="tacFunTilePh">{broken ? "加载失败" : m.kind === "image" ? "图片" : "视频"}</div>
               )}
 
               {isTall && !expandedTall && (
@@ -1308,14 +1308,14 @@ export default function FunFeedBoard() {
       <header className="tacFunHeader">
         <div className="tacFunHeaderTop">
           <div className="tacFunBrandBlock">
-            <span className="industrialEyebrow">INTEL FEED / 乐子收集器</span>
             <div className="tacFunTitleRow">
-              <h3>全网幽默情报流</h3>
+              <h3>乐子收集器</h3>
               <span className="tacFunTelemetry">
                 <i className="tacFunDot" aria-hidden="true" />
                 <span>
-                  未读 {typeof unseenTotal === "number" ? unseenTotal : "--"} · 库存 {stats?.posts ?? "--"}
-                  {stats?.lastIngestAt ? ` · 入库 ${relTime(stats.lastIngestAt)}` : ""}
+                  {typeof unseenTotal === "number" ? `${unseenTotal} 条未读` : "正在统计未读"}
+                  {typeof stats?.posts === "number" ? `，共 ${stats.posts} 条` : ""}
+                  {stats?.lastIngestAt ? `，${relTime(stats.lastIngestAt)}更新` : ""}
                 </span>
               </span>
             </div>
@@ -1475,9 +1475,9 @@ export default function FunFeedBoard() {
               加载失败（{errorMsg}），点此重试
             </button>
           ) : loading ? (
-            "LOADING FEED // 正在拉取段子…"
+            "正在拉取段子…"
           ) : done ? (
-            items.length ? "— END OF FEED / 没有更多了 —" : EMPTY_TEXT[tab]
+            items.length ? "没有更多了" : EMPTY_TEXT[tab]
           ) : (
             ""
           )}

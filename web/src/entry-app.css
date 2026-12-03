@@ -1,0 +1,10 @@
+/* The app's stylesheets, in cascade order. main.jsx imports this one file
+   so the production build keeps the order: imported one by one from JS,
+   files shared with the other pages went into shared chunks that load
+   first, and tactical.css ended up after obsidian.css. */
+@import "./styles.css";
+@import "./industrial.css";
+@import "./tactical.css";
+@import "./fx/fx.css";
+@import "./ui/obsidian-base.css";
+@import "./ui/obsidian.css";

@@ -1,6 +1,8 @@
 import { createContext, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Button, Caption1, Input, Spinner, Text } from "@fluentui/react-components";
+import { PixelEq } from "../fx/Glyphs";
+import CdShelf from "../fx/CdShelf";
 import {
   ChevronRightRegular,
   PauseRegular,
@@ -322,7 +324,7 @@ export default function GlobalMusicPlayer({ p2p, clients = [], user = null, onTo
   const [pendingSeek, setPendingSeek] = useState(null);
   const [searching, setSearching] = useState(false);
   const [popupOpen, setPopupOpen] = useState(false);
-  const [deckTab, setDeckTab] = useState("queue");
+  const [deckTab, setDeckTab] = useState("shelf");
   const [requestBusyId, setRequestBusyId] = useState("");
   const [qqAccount, setQqAccount] = useState(null);
   const [qqLogin, setQqLogin] = useState(null);
@@ -1394,7 +1396,7 @@ export default function GlobalMusicPlayer({ p2p, clients = [], user = null, onTo
     const busyPrefix = requestBusyId.split(":")[1] === track.id ? requestBusyId.split(":")[0] : "";
     return (
       <li key={track.id} className={`musicDeckRow${mine ? " mine" : ""}${track.pinned ? " pinned" : ""}`}>
-        <span className="musicDeckRank">{String(position + 1).padStart(2, "0")}</span>
+        <span className="musicDeckRank">{position + 1}</span>
         {renderTrackCover(track, "musicDeckCover")}
         <div className="musicDeckRowText">
           <span className="musicDeckRowTitle" title={track.title}>{track.title}</span>
@@ -1590,7 +1592,7 @@ export default function GlobalMusicPlayer({ p2p, clients = [], user = null, onTo
                 : "打开点歌台，搜一首大家一起听"}
             </span>
           </div>
-          <span className="musicDockEq" aria-hidden="true"><i /><i /><i /><i /></span>
+          <PixelEq className="musicDockEq" playing={Boolean(playerState?.isPlaying)} />
           <div className="musicDockControls">
             <button type="button" className="musicDockButton" onClick={() => handlePlayButtonClick()} disabled={!currentTrackId || audioLoading} aria-label={playerState?.isPlaying ? "暂停" : "播放"} title={playerState?.isPlaying ? "暂停" : "播放"}>
               {audioLoading ? <Spinner size="tiny" /> : playerState?.isPlaying ? <PauseRegular /> : <PlayRegular />}
@@ -1599,7 +1601,7 @@ export default function GlobalMusicPlayer({ p2p, clients = [], user = null, onTo
               {skipsAtOnce ? <ChevronRightRegular /> : <span>跳过 {skipState?.votes || 0}/{skipState?.needed || 1}</span>}
             </button>
           </div>
-          <button type="button" className={`musicDockOpen${popupOpen ? " active" : ""}`} onClick={() => (popupOpen ? closePopup({ preserveKeyword: true }) : openDeck(upcomingTracks.length ? "queue" : "search"))}>
+          <button type="button" className={`musicDockOpen${popupOpen ? " active" : ""}`} onClick={() => (popupOpen ? closePopup({ preserveKeyword: true }) : openDeck(upcomingTracks.length ? "shelf" : "search"))}>
             <span>点歌台</span>
             <span className="musicDockCount">{upcomingTracks.length}</span>
           </button>
@@ -1609,8 +1611,8 @@ export default function GlobalMusicPlayer({ p2p, clients = [], user = null, onTo
           <aside className="musicDeck" role="dialog" aria-label="点歌台" onClick={(event) => event.stopPropagation()}>
             <header className="musicDeckHeader">
               <div className="musicDeckHeaderText">
-                <span className="musicDeckEyebrow">JUKEBOX // QQ 音乐</span>
                 <span className="musicDeckTitle">点歌台</span>
+                <span className="musicDeckSource">歌曲来自 QQ 音乐</span>
               </div>
               <button type="button" className="musicDeckClose" onClick={() => closePopup({ preserveKeyword: true })} aria-label="关闭点歌台">×</button>
             </header>
@@ -1636,19 +1638,20 @@ export default function GlobalMusicPlayer({ p2p, clients = [], user = null, onTo
                 </div>
               </div>
               <label className="musicDeckVolume" title="音量（只影响你自己）">
-                <span aria-hidden="true">VOL</span>
+                <span aria-hidden="true">音量</span>
                 <input className="globalMusicVolumeRange" type="range" min="0" max="100" step="1" value={volume} onChange={(event) => setVolume(Number(event.target.value || 0))} style={{ "--music-progress": `${volume}%` }} />
               </label>
             </section>
             {nodeOutdated ? <p className="musicDeckError">存储节点「{hostClient?.name || hostClientId}」还在运行旧版本，循环播放、提前和扫码登录需要更新并重启它。</p> : null}
             {audioError ? <p className="musicDeckError">{audioError}</p> : null}
             <nav className="musicDeckTabs" role="tablist">
-              {[["search", "搜索"], ["queue", `队列 ${upcomingTracks.length}`], ["lyrics", "歌词"], ...(isAdmin ? [["account", "账号"]] : [])].map(([key, label]) => (
+              {[["search", "搜索"], ["queue", `队列 ${upcomingTracks.length}`], ["shelf", "唱片架"], ["lyrics", "歌词"], ...(isAdmin ? [["account", "账号"]] : [])].map(([key, label]) => (
                 <button key={key} type="button" role="tab" aria-selected={deckTab === key} className={`musicDeckTab${deckTab === key ? " active" : ""}`} onClick={() => setDeckTab(key)}>{label}</button>
               ))}
             </nav>
             {deckTab === "search" ? searchPanel : null}
             {deckTab === "queue" ? queuePanel : null}
+            {deckTab === "shelf" ? <CdShelf tracks={queueItems} currentIndex={currentIndexValue} playing={Boolean(playerState?.isPlaying)} /> : null}
             {deckTab === "account" && isAdmin ? accountPanel : null}
             {deckTab === "lyrics" ? (
               <div className="musicDeckPane"><pre className="musicDeckLyrics">{currentTrack?.lyrics || "当前曲目没有可用歌词。"}</pre></div>

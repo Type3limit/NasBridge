@@ -1,6 +1,7 @@
 import { useContext } from "react";
 import { PauseRegular, PlayRegular } from "@fluentui/react-icons";
 import { MusicPlayerContext } from "./GlobalMusicPlayer";
+import { PixelEq } from "../fx/Glyphs";
 
 // Command-center panel: the song on air, the next three, and today's DJs.
 export default function MusicCommandBoard() {
@@ -23,7 +24,8 @@ export default function MusicCommandBoard() {
   return (
     <section className={`tacMusicBoard${isPlaying ? " playing" : ""}`} aria-label="点歌台">
       <header>
-        <span className="industrialEyebrow">ON AIR / 点歌台{hostName ? ` · ${hostName}` : ""}</span>
+        <h2 className="tacMusicHeading">点歌台{hostName ? <span>由 {hostName} 播放</span> : null}</h2>
+        <PixelEq playing={Boolean(isPlaying)} columns={9} className="tacMusicEq" />
         <button type="button" className="tacMusicRequest" onClick={() => openDeck?.("search")}>点歌</button>
       </header>
       <div className="tacMusicBody">

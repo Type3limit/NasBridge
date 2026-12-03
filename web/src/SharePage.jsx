@@ -1,8 +1,11 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import AsciiImage from "./fx/AsciiImage";
+import { HoloCard, PrismBand } from "./fx/Glyphs";
 import { Badge, Button, Caption1, Spinner, Text, Title3 } from "@fluentui/react-components";
 import { ArrowDownloadRegular, ArrowLeftRegular, StreamRegular } from "@fluentui/react-icons";
 import { apiRequest } from "./api";
-import { PageMasthead } from "./ui/IndustrialChrome";
+import { ThemeSwitch } from "./ui/ThemeProvider";
+import { Wordmark } from "./ui/ObsidianShell";
 import { EquipmentVisual } from "./ui/OperationsDisplay";
 import { P2PBridgePool } from "./webrtc";
 
@@ -649,8 +652,8 @@ export default function SharePage() {
 
   if (loading) {
     return (
-      <div className="page sharePage">
-      <PageMasthead section="PUBLIC FILE EXCHANGE / 公开分享" />
+      <div className="page sharePage obsShare">
+      <header className="obsShareBar"><Wordmark /><ThemeSwitch compact /></header>
         <div className="shareStandaloneShell">
           <div className="surfaceCard panelCard commandCard shareLoadingCard">
             <Spinner label="正在加载分享文件..." />
@@ -662,8 +665,8 @@ export default function SharePage() {
 
   if (errorText || !file) {
     return (
-      <div className="page sharePage">
-      <PageMasthead section="PUBLIC FILE EXCHANGE / 公开分享" />
+      <div className="page sharePage obsShare">
+      <header className="obsShareBar"><Wordmark /><ThemeSwitch compact /></header>
         <div className="shareStandaloneShell">
           <div className="surfaceCard panelCard commandCard shareHeroPanel">
             <Badge appearance="outline" color="danger">分享不可用</Badge>
@@ -676,8 +679,8 @@ export default function SharePage() {
   }
 
   return (
-    <div className="page sharePage">
-      <PageMasthead section="PUBLIC FILE EXCHANGE / 公开分享" />
+    <div className="page sharePage obsShare">
+      <header className="obsShareBar"><Wordmark /><ThemeSwitch compact /></header>
       <div className="shareStandaloneShell">
         <div className="surfaceCard panelCard commandCard shareHeroPanel">
           <div className="shareHeroTop">
@@ -718,15 +721,15 @@ export default function SharePage() {
                 </div>
                 <Badge appearance="outline" color={thumbUrl ? "success" : "subtle"}>{thumbUrl ? "已生成" : (thumbLoading ? "处理中" : "无缩略图")}</Badge>
               </div>
-              <div className="shareStandalonePreviewCard">
-                {thumbUrl ? <img src={thumbUrl} alt={file.name} className="shareStandaloneThumb" /> : null}
+              <HoloCard className="shareStandalonePreviewCard">
+                {thumbUrl ? <AsciiImage src={thumbUrl} alt={file.name} className="shareStandaloneThumb" reveal revealKey={thumbUrl} /> : null}
                 {!thumbUrl && (
                   <div className="shareStandaloneThumbFallback">
                     <EquipmentVisual kind={isVideoMime(file.mimeType) || isAudioMime(file.mimeType) ? "media" : "share"} />
                     <Text>{thumbLoading ? "正在生成缩略图" : (isImageMime(file.mimeType) ? "图片" : isVideoMime(file.mimeType) ? "视频" : "文件")}</Text>
                   </div>
                 )}
-              </div>
+              </HoloCard>
               <div className="sharePreviewMeta">
                 <Caption1>{client?.name || file.clientId}</Caption1>
                 <Text>{file.mimeType || "application/octet-stream"}</Text>
@@ -849,6 +852,7 @@ export default function SharePage() {
           </div>
         ) : null}
       </div>
+      <PrismBand label="NAS Bridge 私人云分享" />
 
       {previewOpen && (
         <Suspense fallback={<div className="overlay"><div className="modalWindow previewModal previewFallbackModal"><Spinner label="正在加载预览模块..." /></div></div>}>

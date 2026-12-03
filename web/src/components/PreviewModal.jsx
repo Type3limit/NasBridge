@@ -1661,12 +1661,12 @@ export default function PreviewModal({
   }
 
   const previewKind = previewMime.startsWith("video/")
-    ? { tag: "PLAY", channel: "PLAYBACK", label: "VIDEO" }
+    ? { tag: "视频" }
     : previewMime.startsWith("audio/")
-      ? { tag: "PLAY", channel: "PLAYBACK", label: "AUDIO" }
+      ? { tag: "音频" }
       : previewMime.startsWith("image/")
-        ? { tag: "VIEW", channel: "INSPECT", label: "IMAGE" }
-        : { tag: "VIEW", channel: "INSPECT", label: "FILE" };
+        ? { tag: "图片" }
+        : { tag: "文件" };
 
   return (
     <div className="overlay previewOverlay">
@@ -1675,8 +1675,8 @@ export default function PreviewModal({
           <div className="previewHeaderMeta">
             <span className="previewHeaderTag" aria-hidden="true">{previewKind.tag}</span>
             <div className="previewHeaderText">
-              <Caption1 className="previewHeaderEyebrow">{`${previewKind.channel} // ${previewKind.label}`}<span className="previewHeaderMime">{previewMime || "未知类型"}</span></Caption1>
               <Subtitle1 className="previewHeaderTitle" truncate wrap={false} block title={previewName || "文件"}>{previewName || "文件"}</Subtitle1>
+              <Caption1 className="previewHeaderEyebrow"><span className="previewHeaderMime">{previewMime || "未知类型"}</span></Caption1>
             </div>
           </div>
           <div className="previewToolbar">
@@ -2087,7 +2087,6 @@ export default function PreviewModal({
             <div className="previewPanelSection commentsPanel">
               <div className="commentsHeader" title={canUseComments ? "已登录，可评论、回复、点赞和发送弹幕" : authToken ? "当前文件暂不可评论" : "登录后可评论、回复和发送弹幕"}>
                 <div className="commentsHeaderText">
-                  <Caption1 className="previewHeaderEyebrow">COMMS // FEEDBACK</Caption1>
                   <Subtitle1>文件评论</Subtitle1>
                 </div>
                 <Badge appearance="outline" color="informative">{comments.length}</Badge>
@@ -2107,6 +2106,7 @@ export default function PreviewModal({
                     <span className="commentEmptyIcon" aria-hidden="true">
                       <ArrowReplyRegular />
                     </span>
+                    <p className="commentEmptyText">还没有评论，在下方写下第一条。</p>
                   </div>
                 ) : null}
                 {!commentsLoading ? comments.map((comment) => renderCommentNode(comment)) : null}

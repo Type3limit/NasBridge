@@ -1,0 +1,410 @@
+/*
+ * Effects layer (src/fx). Every rule here belongs to a component in this
+ * folder or to a one-word hook class added to existing markup (fxTrace,
+ * fxBeam). Colours come from tactical-tokens.css, so both themes follow.
+ * Under prefers-reduced-motion everything at the bottom of this file stops.
+ */
+
+.fxSrOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+
+/* ---- Rolling counter (SlotNumber, 00aws7d) ----------------------------- */
+/* Doubled class: host rules such as ".tacHeroStats span" must not restyle the reels. */
+.fxSlot.fxSlot, .fxSlot.fxSlot span { font: inherit; letter-spacing: inherit; color: inherit; text-transform: none; }
+.fxSlot.fxSlot { font-variant-numeric: tabular-nums; }
+.fxSlot { --fx-slot-h: 1.08em; display: inline-flex; position: relative; font-variant-numeric: tabular-nums; }
+.fxSlotCol, .fxSlotChar { display: block; height: var(--fx-slot-h); line-height: var(--fx-slot-h); }
+.fxSlotCol { overflow: clip; }
+.fxSlotReel { display: flex; flex-direction: column; transform: translateY(calc(var(--fx-digit) * var(--fx-slot-h) * -1)); transition: transform .9s cubic-bezier(.16, 1, .3, 1) calc(var(--fx-place) * 60ms); }
+.fxSlotReel > span { display: block; height: var(--fx-slot-h); text-align: center; }
+@starting-style { .fxSlotReel { transform: translateY(0); } }
+
+/* ---- Module switch (PixelDissolve, sibo8nl) ---------------------------- */
+.tacWipe.fxDissolve canvas { position: absolute; left: 0; top: 0; width: 100%; display: block; }
+
+/* ---- Storage terrain (ContourTerrain, 0b15gj9) ------------------------- */
+.fxTerrain { position: absolute; inset: 0; }
+.fxTerrain canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.fxPin { position: absolute; left: 0; top: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; padding: 0; border: 0; background: none; color: #f2f4f6; cursor: grab; touch-action: none; animation: fxPinIn .45s 1.05s cubic-bezier(.2, .8, .2, 1) both; }
+.fxPin:active { cursor: grabbing; }
+.fxPin:focus-visible { outline: none; }
+.fxPinLabel { max-width: 10em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 4px 8px 3px; border: 1px solid rgba(154, 164, 174, .5); background: rgba(7, 9, 12, .84); font: 600 11px/1.2 var(--tac-font-display); letter-spacing: .06em; }
+.fxPin.online .fxPinLabel { border-color: color-mix(in srgb, var(--accent-solid) 60%, transparent); }
+.fxPin:hover .fxPinLabel, .fxPin:focus-visible .fxPinLabel { border-color: var(--accent-solid); background: var(--accent-solid); color: #111; }
+.fxPinStem { width: 1px; height: calc(26px + var(--lift, 0px)); background: linear-gradient(rgba(154, 164, 174, .8), rgba(154, 164, 174, .1)); }
+.fxPin.online .fxPinStem { background: linear-gradient(var(--accent-solid), color-mix(in srgb, var(--accent-solid) 15%, transparent)); }
+.fxPinHead { width: 9px; height: 9px; margin-bottom: -4.5px; transform: rotate(45deg); background: #7b8792; }
+.fxPin.online .fxPinHead { background: var(--accent-solid); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent-solid) 18%, transparent); }
+@keyframes fxPinIn { from { opacity: 0; translate: 0 8px; } to { opacity: 1; translate: 0 0; } }
+.tacHero .tacHeroCopy, .tacHero .tacHeroStats { z-index: 3; }
+.tacHero .tacHeroCopy { pointer-events: none; }
+
+/* ---- Busy outlines: upload trace (7upeli1) and border beam (4x12djt) ---- */
+@property --fx-sweep { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+.fxTrace, .fxBeam { position: relative; }
+.fxTrace::after, .fxBeam::after { content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none; padding: 2px; background: conic-gradient(from var(--fx-sweep), transparent 0 74%, color-mix(in srgb, var(--accent-solid) 25%, transparent) 82%, var(--accent-solid) 95%, #fff 99%, transparent 100%); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); mask-composite: exclude; animation: fxSweep 1.5s linear infinite; }
+/* Drawn inside the box: the hosts (transfer rows, chat cards) can clip their overflow. */
+.fxBeam::after { inset: 0; padding: 1px; background: conic-gradient(from var(--fx-sweep), transparent 0 58%, var(--tac-cyan) 78%, var(--accent-solid) 93%, transparent 100%); animation-duration: 3.4s; }
+@keyframes fxSweep { to { --fx-sweep: 360deg; } }
+
+/* ---- Blueprint framing (wu4fp5s): registration marks on module sheets -- */
+.tacPage .workspacePageCard[data-code]::after { content: ""; display: block; position: absolute; inset: 7px; z-index: 0; pointer-events: none; --m: var(--stroke-strong); background: linear-gradient(var(--m), var(--m)) 0 0 / 14px 1px no-repeat, linear-gradient(var(--m), var(--m)) 0 0 / 1px 14px no-repeat, linear-gradient(var(--m), var(--m)) 100% 0 / 14px 1px no-repeat, linear-gradient(var(--m), var(--m)) 100% 0 / 1px 14px no-repeat, linear-gradient(var(--m), var(--m)) 0 100% / 14px 1px no-repeat, linear-gradient(var(--m), var(--m)) 0 100% / 1px 14px no-repeat, linear-gradient(var(--m), var(--m)) 100% 100% / 14px 1px no-repeat, linear-gradient(var(--m), var(--m)) 100% 100% / 1px 14px no-repeat; }
+
+@media (prefers-reduced-motion: reduce) {
+  .fxSlotReel { transition: none; }
+  .fxPin { animation: none; }
+  .fxTrace::after, .fxBeam::after { animation: none; background: none; border: 1px solid var(--accent-solid); padding: 0; -webkit-mask: none; mask: none; }
+}
+
+/* ---- Glass relay core and CSS cube (GlassCore / CubeDial, ticqkv8 + 8r9hgol) */
+.fxCube { --fx-cube: 120px; position: relative; display: grid; place-items: center; width: calc(var(--fx-cube) * 1.7); height: calc(var(--fx-cube) * 1.7); perspective: calc(var(--fx-cube) * 6); }
+.fxCubeRing { position: absolute; inset: 0; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--accent-solid) 50%, transparent); background: repeating-conic-gradient(color-mix(in srgb, var(--accent-solid) 75%, transparent) 0 .7deg, transparent .7deg 5deg); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 8px), #000 calc(100% - 7px)); mask: radial-gradient(farthest-side, transparent calc(100% - 8px), #000 calc(100% - 7px)); transform: rotate(calc(var(--fx-roll) * -30deg)); transition: transform .9s cubic-bezier(.2, .8, .2, 1); }
+.fxCubeBody { position: relative; width: var(--fx-cube); height: var(--fx-cube); transform-style: preserve-3d; transform: rotateX(calc(-18deg + var(--fx-roll) * 90deg)) rotateY(32deg); transition: transform .9s cubic-bezier(.2, .8, .2, 1); }
+.fxCubeFace { position: absolute; inset: 0; border: 1px solid rgba(255, 214, 120, .7); background: linear-gradient(135deg, rgba(255, 210, 90, .34), rgba(255, 160, 0, .08) 60%, rgba(255, 230, 160, .24)); box-shadow: inset 0 0 calc(var(--fx-cube) * .2) rgba(255, 190, 40, .28); }
+.fxCubeFace.front { transform: translateZ(calc(var(--fx-cube) / 2)); }
+.fxCubeFace.back { transform: rotateY(180deg) translateZ(calc(var(--fx-cube) / 2)); }
+.fxCubeFace.left { transform: rotateY(-90deg) translateZ(calc(var(--fx-cube) / 2)); }
+.fxCubeFace.right { transform: rotateY(90deg) translateZ(calc(var(--fx-cube) / 2)); }
+.fxCubeFace.top { transform: rotateX(90deg) translateZ(calc(var(--fx-cube) / 2)); }
+.fxCubeFace.bottom { transform: rotateX(-90deg) translateZ(calc(var(--fx-cube) / 2)); }
+.fxCubeDigits { position: absolute; width: calc(var(--fx-cube) * .74); filter: drop-shadow(0 0 6px rgba(255, 170, 0, .85)); }
+.fxSegments polygon { fill: color-mix(in srgb, var(--accent-solid) 10%, transparent); }
+.fxSegments polygon.on { fill: #ffd24a; }
+.fxCube.spinning .fxCubeBody { animation: fxCubeRoll 2.2s cubic-bezier(.65, 0, .35, 1) infinite; }
+.fxCube.spinning .fxCubeRing { animation: fxRingStep 2.2s cubic-bezier(.65, 0, .35, 1) infinite; }
+@keyframes fxCubeRoll { 0%, 22% { transform: rotateX(-18deg) rotateY(32deg); } 50%, 72% { transform: rotateX(72deg) rotateY(32deg); } 100% { transform: rotateX(162deg) rotateY(32deg); } }
+@keyframes fxRingStep { 0%, 22% { transform: rotate(0deg); } 50%, 72% { transform: rotate(-30deg); } 100% { transform: rotate(-60deg); } }
+.fxLoader { display: grid; place-items: center; gap: 10px; padding: 36px 0; color: var(--text-soft); font-size: 13px; }
+
+/* ---- Node instruments (InstrumentPanel, ycdnfr7) ------------------------ */
+.fxInstruments { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 20px; padding: 26px 32px 32px; }
+.fxCoreDeck { display: grid; grid-template-columns: minmax(260px, 400px) minmax(0, 1fr); min-height: 260px; border: 1px solid var(--stroke); background: #07090c; color: #e9edf0; }
+.fxGlassCore, .fxCoreFallback { position: relative; height: 260px; border-right: 1px solid rgba(255, 255, 255, .08); }
+.fxGlassCore { cursor: grab; touch-action: none; }
+.fxGlassCore:active { cursor: grabbing; }
+.fxCoreFallback { display: grid; place-items: center; overflow: hidden; }
+.fxCoreReadout { display: flex; flex-direction: column; justify-content: center; gap: 14px; padding: 24px 34px; min-width: 0; }
+.fxCoreKicker { font: 600 13px var(--tac-font-display); letter-spacing: .1em; color: var(--accent-solid); }
+.fxCoreReadout > strong { display: flex; align-items: baseline; gap: 12px; font: 700 76px/1 var(--tac-font-display); }
+.fxCoreReadout > strong small { font: 600 24px var(--tac-font-display); color: #808b97; }
+.fxCoreReadout dl { display: flex; flex-wrap: wrap; gap: 10px 30px; margin: 0; }
+.fxCoreReadout dl > div { display: flex; flex-direction: column; gap: 4px; }
+.fxCoreReadout dt { font: 600 12px var(--tac-font-display); letter-spacing: .06em; color: #808b97; }
+.fxCoreReadout dd { margin: 0; font: 600 20px var(--tac-font-mono); color: #e9edf0; }
+.fxCoreReadout p { margin: 0; max-width: 36em; font-size: 13px; line-height: 1.6; color: #a7b0ba; }
+.fxChannels { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 18px; }
+.fxChannel { position: relative; display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--stroke); background: var(--surface); transition: border-color .2s; }
+.fxChannel:hover { border-color: var(--stroke-strong); }
+.fxChannel header { display: flex; align-items: center; gap: 12px; padding: 14px 18px 12px; border-bottom: 1px solid var(--stroke); }
+.fxChannelNo { flex-shrink: 0; padding: 3px 6px; border: 1px solid var(--stroke-strong); font: 600 12px var(--tac-font-mono); color: var(--brand); }
+.fxChannel h3 { flex: 1; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 18px var(--tac-font-display); color: var(--text); }
+.fxLamp { display: inline-flex; flex-shrink: 0; align-items: center; gap: 7px; font: 600 12px var(--tac-font-display); color: var(--text-soft); }
+.fxLamp i { width: 8px; height: 8px; background: var(--text-faint); }
+.fxChannel.online .fxLamp i { background: var(--tac-cyan); box-shadow: 0 0 0 3px var(--tac-cyan-bg); }
+.fxChannel.disabled .fxLamp i { background: var(--tac-red); }
+.fxChannelBody { display: grid; grid-template-columns: auto auto minmax(0, 1fr); align-items: center; gap: 6px 12px; padding: 14px 18px 6px; }
+.fxKnob { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 76px; margin: 0; }
+.fxKnob svg { width: 64px; height: 64px; overflow: visible; }
+.fxKnob line { stroke: var(--stroke-strong); stroke-width: 1.4; }
+.fxKnob line.lit { stroke: var(--brand); }
+.fxKnob .fxKnobBody { fill: var(--surface-strong); stroke: var(--stroke-strong); stroke-width: 1; }
+.fxKnob .fxKnobCap { fill: var(--brand); }
+.fxKnob .fxKnobPointer { stroke: var(--text); stroke-width: 2.2; stroke-linecap: square; }
+.fxKnob figcaption { display: flex; flex-direction: column; align-items: center; gap: 2px; font: 600 11px var(--tac-font-display); letter-spacing: .08em; color: var(--text-faint); }
+.fxKnob figcaption b { max-width: 84px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 12px var(--tac-font-display); letter-spacing: 0; color: var(--text); }
+.fxReadouts { display: grid; gap: 5px; margin: 0; min-width: 0; }
+.fxReadouts div { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding-bottom: 4px; border-bottom: 1px dashed var(--stroke); }
+.fxReadouts dt { flex-shrink: 0; white-space: nowrap; font: 600 12px var(--tac-font-display); color: var(--text-faint); }
+.fxReadouts dd { margin: 0; font: 500 14px var(--tac-font-mono); font-variant-numeric: tabular-nums; color: var(--text); white-space: nowrap; }
+.fxReadouts small { margin-left: 4px; font-size: 11px; color: var(--text-faint); }
+.fxTrend { display: block; width: calc(100% - 36px); height: 46px; margin: 8px 18px 0; border: 1px solid var(--stroke); background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), var(--grid-line) calc(10% - 1px) 10%), var(--surface-muted); }
+.fxTrendArea { fill: var(--tac-glow); opacity: .45; }
+.fxTrendLine { fill: none; stroke: var(--brand); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.fxChannel footer { display: flex; justify-content: space-between; gap: 12px; padding: 8px 18px 12px; font: 500 11px var(--tac-font-mono); color: var(--text-faint); }
+.fxChannel footer span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fxChannel:not(.online) :is(.fxKnob, .fxReadouts, .fxTrend) { opacity: .5; }
+.fxInstrumentsEmpty { margin: 0; padding: 30px; border: 1px dashed var(--stroke-strong); color: var(--text-soft); }
+@media (max-width: 760px) {
+  .fxInstruments { padding: 16px; gap: 14px; }
+  .fxCoreDeck { grid-template-columns: minmax(0, 1fr); }
+  .fxGlassCore, .fxCoreFallback { height: 210px; border-right: 0; border-bottom: 1px solid rgba(255, 255, 255, .08); }
+  .fxCoreReadout { padding: 18px 20px; }
+  .fxCoreReadout > strong { font-size: 56px; }
+  .fxChannels { grid-template-columns: minmax(0, 1fr); }
+  .fxChannelBody { grid-template-columns: auto auto; }
+  .fxReadouts { grid-column: 1 / -1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fxCubeRing, .fxCubeBody { transition: none; }
+  .fxCube.spinning .fxCubeBody, .fxCube.spinning .fxCubeRing { animation: none; }
+}
+
+/* ---- ASCII thumbnail reveal (AsciiImage, igha6dd) ---------------------- */
+.fxAsciiCanvas { position: absolute; z-index: 1; pointer-events: none; }
+
+/* ---- Link route schematic (RouteDiagram, x2hewj5) ---------------------- */
+.fxRoute { margin: 12px 0 6px; }
+.fxRoute svg { display: block; width: 100%; max-width: 560px; height: auto; overflow: visible; }
+.fxRouteBox rect { fill: var(--surface-muted); stroke: var(--stroke-strong); stroke-width: 1; }
+.fxRouteBox text { fill: var(--text-faint); font: 600 12px var(--tac-font-display); }
+.fxRouteBox.active rect { fill: var(--surface); stroke: var(--brand); }
+.fxRouteBox.active text { fill: var(--text); }
+.fxRouteLink .wire { fill: none; stroke: var(--stroke-strong); stroke-width: 1.4; stroke-dasharray: 2 5; }
+.fxRouteLink.live .wire { stroke: var(--brand); stroke-opacity: .45; stroke-dasharray: none; }
+.fxRouteLink.signal.live .wire { stroke: var(--tac-cyan); }
+.fxRouteLink .pulse { fill: none; stroke: var(--brand); stroke-width: 2.6; stroke-dasharray: 5 20; animation: fxRouteFlow 1.8s linear infinite; }
+.fxRouteLink.signal .pulse { stroke: var(--tac-cyan); stroke-dasharray: 3 22; animation-duration: 3.2s; }
+@keyframes fxRouteFlow { to { stroke-dashoffset: -25; } }
+.fxRouteTag { fill: var(--text-faint); font: 600 11px var(--tac-font-display); letter-spacing: .08em; }
+.fxRoute.route-direct .fxRouteTag { fill: var(--brand); }
+.fxRoute figcaption { margin-top: 6px; font-size: 12px; line-height: 1.5; color: var(--text-soft); }
+
+/* ---- One gliding tooltip (MorphTip, e4yk23h) --------------------------- */
+.fxTip { position: fixed; left: 0; top: 0; z-index: 10000; overflow: hidden; pointer-events: none; opacity: 0; border: 1px solid var(--stroke-strong); background: var(--tac-panel); box-shadow: 0 12px 30px rgba(0, 0, 0, .3); transition: transform .28s cubic-bezier(.2, .8, .2, 1), width .28s cubic-bezier(.2, .8, .2, 1), height .28s cubic-bezier(.2, .8, .2, 1), opacity .14s; }
+.fxTip.on { opacity: 1; }
+.fxTip.jump { transition: opacity .14s; }
+.fxTip::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--accent-solid); }
+.fxTipBody { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; gap: 3px; width: max-content; max-width: 260px; padding: 7px 12px 8px 14px; animation: fxTipIn .2s ease-out both; }
+.fxTipKicker { font: 600 10px/1.2 var(--tac-font-mono); letter-spacing: .14em; color: var(--brand); }
+.fxTipText { font: 600 13px/1.35 var(--tac-font-display); color: var(--text); }
+.fxTipGauge { display: flex; align-items: center; gap: 8px; margin-top: 2px; }
+.fxTipMeter { width: 96px; height: 4px; background: linear-gradient(90deg, var(--brand) calc(var(--fx-gauge) * 100%), var(--stroke) 0); }
+.fxTipGauge b { font: 600 11px var(--tac-font-mono); color: var(--text-soft); }
+@keyframes fxTipIn { from { opacity: 0; } }
+
+/* ---- Toast countdown ring (ToastGlyph, jxikl9m) ------------------------ */
+.toastItem:has(> .fxToastGlyph) { grid-template-columns: auto minmax(0, 1fr) auto; }
+.fxToastGlyph { display: grid; place-items: center; width: 34px; height: 34px; color: var(--tac-cyan); }
+.fxToastGlyph.success { color: var(--success); }
+.fxToastGlyph.error, .fxToastGlyph.warning { color: var(--danger); }
+.fxToastGlyph svg { width: 34px; height: 34px; overflow: visible; }
+.fxToastGlyph circle, .fxToastGlyph path { fill: none; }
+.fxToastGlyph .track { stroke: var(--stroke); stroke-width: 2; }
+.fxToastGlyph .life { stroke: currentColor; stroke-width: 2; stroke-dasharray: 100; transform: rotate(-90deg); transform-box: fill-box; transform-origin: center; animation: fxToastLife var(--fx-life) linear forwards; }
+.fxToastGlyph .mark { stroke: currentColor; stroke-width: 2.4; stroke-linecap: square; stroke-dasharray: 100; stroke-dashoffset: 100; animation: fxToastMark .45s .12s cubic-bezier(.2, .8, .2, 1) forwards; }
+@keyframes fxToastLife { to { stroke-dashoffset: 100; } }
+@keyframes fxToastMark { to { stroke-dashoffset: 0; } }
+
+/* ---- Pixel equaliser (PixelEq, a4hb69f) -------------------------------- */
+@property --fx-lvl { syntax: "<integer>"; inherits: false; initial-value: 1; }
+.fxEq { display: inline-flex; flex-shrink: 0; align-items: flex-end; gap: 2px; height: 19px; }
+.fxEq i { --fx-lvl: 1; width: 3px; height: calc(var(--fx-lvl) * 4px - 1px); background: repeating-linear-gradient(to top, var(--accent-solid) 0 3px, transparent 3px 4px); opacity: .45; }
+.fxEq.playing i { opacity: 1; animation: fxEqLevel 1.05s linear infinite; animation-delay: calc(var(--fx-i) * -.37s); }
+.fxEq.playing i:nth-child(3n + 1) { animation-duration: .86s; }
+.fxEq.playing i:nth-child(3n + 2) { animation-duration: 1.27s; }
+@keyframes fxEqLevel { 0%, 100% { --fx-lvl: 1; } 22% { --fx-lvl: 4; } 41% { --fx-lvl: 2; } 63% { --fx-lvl: 5; } 82% { --fx-lvl: 3; } }
+.tacMusicEq { margin-left: auto; }
+
+/* ---- Holographic card (HoloCard, uwjp6z9) ------------------------------ */
+.fxHolo { position: relative; isolation: isolate; transform: perspective(900px) rotateX(var(--fx-rx, 0deg)) rotateY(var(--fx-ry, 0deg)); transition: transform .5s cubic-bezier(.2, .8, .2, 1); }
+.fxHolo:hover { transition-duration: .12s; }
+.fxHoloFoil, .fxHoloGlare { position: absolute; inset: 0; z-index: 3; pointer-events: none; border-radius: inherit; opacity: 0; transition: opacity .3s; }
+.fxHolo:hover > .fxHoloFoil, .fxHolo:hover > .fxHoloGlare { opacity: 1; }
+.fxHoloFoil { mix-blend-mode: color-dodge; background: repeating-linear-gradient(115deg, transparent 0 5%, rgba(255, 214, 90, .34) 9%, rgba(56, 225, 255, .28) 13%, transparent 18% 24%) calc(var(--fx-mx, .5) * 100%) calc(var(--fx-my, .5) * 100%) / 320% 320%, repeating-linear-gradient(45deg, rgba(255, 255, 255, .06) 0 1px, transparent 1px 4px); }
+.fxHoloGlare { mix-blend-mode: soft-light; background: radial-gradient(circle at calc(var(--fx-mx, .5) * 100%) calc(var(--fx-my, .5) * 100%), rgba(255, 255, 255, .75), rgba(255, 255, 255, 0) 48%); }
+.fxBadge { display: flex; flex: 1 1 260px; align-items: center; gap: 14px; min-width: 0; padding: 10px 16px 10px 10px; border: 1px solid var(--stroke-strong); background: var(--surface-muted); overflow: hidden; }
+.fxBadge::before { content: "MEMBER"; position: absolute; right: 10px; top: 8px; font: 600 10px var(--tac-font-mono); letter-spacing: .16em; color: var(--text-faint); }
+
+/* ---- AI state orb (AiOrb, kt7lpcu) ------------------------------------- */
+.fxOrb { position: relative; display: inline-block; flex-shrink: 0; width: var(--fx-orb); height: var(--fx-orb); --fx-orb-hue: var(--accent-solid); }
+.fxOrb.listening { --fx-orb-hue: var(--tac-cyan); }
+.fxOrb.error { --fx-orb-hue: var(--tac-red); }
+.fxOrb > span { position: absolute; border-radius: 50%; }
+.fxOrbHalo { inset: -5px; background: radial-gradient(closest-side, color-mix(in srgb, var(--fx-orb-hue) 45%, transparent), transparent); }
+.fxOrbCore { inset: 0; background: radial-gradient(circle at 34% 30%, #fff8dc, var(--fx-orb-hue) 40%, color-mix(in srgb, var(--fx-orb-hue) 55%, #000) 78%, #120c02); box-shadow: inset 0 -3px 8px rgba(0, 0, 0, .45); }
+.fxOrbSwirl { inset: 3px; background: conic-gradient(from 0deg, transparent 0 55%, rgba(255, 255, 255, .6) 72%, transparent 88%); mix-blend-mode: overlay; }
+.fxOrb.idle .fxOrbCore { filter: saturate(.55) brightness(.85); }
+.fxOrb.listening .fxOrbHalo { animation: fxOrbPulse 1.6s ease-in-out infinite; }
+.fxOrb.thinking .fxOrbSwirl { animation: fxOrbSpin 1.1s linear infinite; }
+.fxOrb.thinking .fxOrbHalo { animation: fxOrbPulse 2.2s ease-in-out infinite; }
+.fxOrb.speaking .fxOrbCore { animation: fxOrbTalk .5s ease-in-out infinite alternate; }
+@keyframes fxOrbPulse { 50% { transform: scale(1.3); opacity: .5; } }
+@keyframes fxOrbSpin { to { transform: rotate(360deg); } }
+@keyframes fxOrbTalk { to { transform: scale(1.08); } }
+
+/* ---- Transfer progress (ds7ot78): segmented pill with a live head ------ */
+/* .miniListRow clips its overflow, so in the fixed-height queue the rows shrank and hid their progress bars; keep their height and let the list scroll. */
+.tacPage .transferQueueRow { flex-shrink: 0; }
+.tacPage .transferQueueRow .uploadProgressBar { position: relative; height: 10px; margin-top: 10px; padding: 2px; overflow: visible; border: 1px solid var(--stroke-strong); background: var(--surface-muted); }
+.tacPage .transferQueueRow .uploadProgressInner { position: relative; overflow: visible; background: repeating-linear-gradient(90deg, var(--tac-cyan) 0 5px, transparent 5px 7px); transition: width .45s cubic-bezier(.2, .8, .2, 1); }
+.tacPage .transferQueueRow.downloadTransferRow .uploadProgressInner { background: repeating-linear-gradient(90deg, var(--accent-solid) 0 5px, transparent 5px 7px); }
+.tacPage .transferQueueRow .uploadProgressInner::before { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .55), transparent) -60% 0 / 40% 100% no-repeat; animation: fxSheen 1.8s linear infinite; }
+.tacPage .transferQueueRow .uploadProgressInner::after { content: ""; position: absolute; top: -5px; bottom: -5px; right: -2px; width: 3px; background: var(--text); box-shadow: 0 0 0 2px var(--tac-glow); animation: fxHead .9s ease-in-out infinite alternate; }
+@keyframes fxSheen { to { background-position: 160% 0; } }
+@keyframes fxHead { from { opacity: .3; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .fxTip, .fxTipBody { transition: none; animation: none; }
+  .fxToastGlyph .life { animation: none; }
+  .fxToastGlyph .mark { animation: none; stroke-dashoffset: 0; }
+  .fxRouteLink .pulse { animation: none; stroke-dasharray: none; stroke-opacity: .8; }
+  .fxEq.playing i { animation: none; --fx-lvl: 3; }
+  .fxHolo { transform: none; transition: none; }
+  .fxOrb > span { animation: none !important; }
+  .tacPage .transferQueueRow .uploadProgressInner::before, .tacPage .transferQueueRow .uploadProgressInner::after { animation: none; }
+}
+
+/* ---- Login backdrop (AccessField: 0ewrq4e streamlines, myd098z horizon, 0zcxn9i glass) */
+.fxAccessField { position: absolute; inset: 0; pointer-events: none; animation: tacFadeIn 1.2s .15s ease both; }
+.fxAccessField canvas { display: block; width: 100%; height: 100%; }
+
+/* ---- Fractured wordmark (FractureTitle, ld870xq) ----------------------- */
+.fxFracture { position: relative; }
+.fxFracture h1 { animation: none; }
+.fxFracture:not(.done) > h1 { opacity: 0; }
+.fxSlice { position: absolute; inset: 0; pointer-events: none; animation: fxSliceIn .95s var(--fx-delay) cubic-bezier(.16, 1, .3, 1) both; }
+@keyframes fxSliceIn { from { opacity: 0; transform: translate(var(--fx-dx), var(--fx-dy)) rotate(var(--fx-rot)); filter: blur(5px); } 55% { opacity: 1; filter: blur(0); } to { opacity: 1; transform: none; filter: none; } }
+.fxCracks { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.fxCracks polyline { fill: none; stroke: var(--accent-solid); stroke-width: 2; vector-effect: non-scaling-stroke; stroke-dasharray: 18 100; stroke-dashoffset: 18; opacity: 0; filter: drop-shadow(0 0 5px var(--accent-solid)); animation: fxCrackGlint .7s ease-out forwards; }
+@keyframes fxCrackGlint { 0% { opacity: 1; stroke-dashoffset: 18; } 100% { opacity: 0; stroke-dashoffset: -100; } }
+
+/* ---- Entry warp (warp.js, n07wljf) and theme reveal (themeTransition.js, giax8gr) */
+.fxWarp { position: fixed; inset: 0; z-index: 10001; width: 100vw; height: 100vh; pointer-events: none; }
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+
+/* ---- Share page closing band (PrismBand, myd098z) ---------------------- */
+.fxPrismBand { position: relative; display: grid; place-items: end center; height: 132px; margin-top: 36px; padding-bottom: 20px; overflow: hidden; }
+.fxPrismGlow { position: absolute; left: -10%; right: -10%; top: 46px; height: 150px; border-radius: 50% 50% 0 0 / 100% 100% 0 0; background: linear-gradient(90deg, transparent 4%, color-mix(in srgb, var(--accent-solid) 55%, transparent) 26%, rgba(255, 244, 214, .5) 40%, rgba(56, 225, 255, .45) 54%, color-mix(in srgb, var(--accent-solid) 50%, transparent) 74%, transparent 94%) 0 0 / 200% 100%; filter: blur(30px); opacity: .5; animation: fxPrismDrift 16s linear infinite; }
+.fxPrismLine { position: absolute; left: 0; right: 0; top: 46px; height: 1px; background: linear-gradient(90deg, transparent, var(--accent-solid) 28%, #fff4d6 50%, var(--tac-cyan) 72%, transparent); box-shadow: 0 -1px 0 rgba(255, 120, 60, .35), 0 1px 0 rgba(56, 225, 255, .4); }
+.fxPrismLabel { position: relative; font: 600 11px var(--tac-font-mono); letter-spacing: .3em; color: var(--text-faint); }
+@keyframes fxPrismDrift { to { background-position: -200% 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .fxAccessField { animation: none; }
+  .fxSlice, .fxCracks polyline { animation: none; }
+  .fxPrismGlow { animation: none; }
+}
+
+/* ---- Picture sphere (SphereGallery: mkozhk7 globe, 6wmr7uw draw) ------- */
+.fxSphere { --fx-yaw: 0deg; --fx-pitch: 0deg; position: relative; display: grid; place-items: center; width: 100%; height: calc(var(--fx-r) * 2 + var(--fx-card) * 1.5); perspective: calc(var(--fx-r) * 4.2); cursor: grab; user-select: none; touch-action: none; }
+.fxSphere.fxDragging { cursor: grabbing; }
+.fxSphereBall { position: relative; width: 0; height: 0; transform-style: preserve-3d; transform: rotateX(var(--fx-pitch)) rotateY(var(--fx-yaw)); }
+.fxSphereCard { position: absolute; left: calc(var(--fx-card) / -2); top: calc(var(--fx-card) * -.7); width: var(--fx-card); height: calc(var(--fx-card) * 1.4); padding: 0; border: 0; background: none; cursor: pointer; backface-visibility: hidden; transform-style: preserve-3d; }
+.fxSphereCard:focus-visible { outline: none; }
+.fxSphereFace { display: block; width: 100%; height: 100%; padding: 3px; border: 1px solid var(--stroke-strong); background: var(--surface); box-shadow: 0 10px 24px rgba(0, 0, 0, .35); transition: transform .35s cubic-bezier(.2, .8, .2, 1), border-color .2s, box-shadow .3s; }
+.fxSphereFace img { display: block; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+.fxSphereCard:hover .fxSphereFace, .fxSphereCard:focus-visible .fxSphereFace { border-color: var(--brand); transform: translateZ(16px); }
+.fxSphereCard.picked .fxSphereFace { border-color: var(--accent-solid); box-shadow: 0 0 0 3px var(--accent-solid), 0 18px 44px rgba(0, 0, 0, .5); transform: translateZ(46px) scale(1.2); }
+.fxGlobeView { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 8px 0 18px; overflow: hidden; }
+.fxGlobeView .fxSphereCard { height: calc(var(--fx-card) * 1.16); top: calc(var(--fx-card) * -.58); }
+.fxGlobeView .fxSphereFace { padding: 5px 5px 15px; border-color: rgba(0, 0, 0, .25); background: #f1efe8; }
+.fxGlobeHint { margin: 0; font-size: 12px; color: var(--text-faint); }
+.fxGlobeEmpty { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; max-width: 34em; margin: 40px auto; padding: 24px 28px; border: 1px dashed var(--stroke-strong); color: var(--text-soft); line-height: 1.7; }
+.fxGlobeEmpty p { margin: 0; }
+.fxGlobeBack, .fxTonightSecondary { height: 38px; padding: 0 18px; border: 1px solid var(--stroke-strong); background: transparent; color: var(--text); font: 700 14px var(--tac-font-display); cursor: pointer; }
+.fxTonightPrimary, .fxHallOpen { height: 38px; padding: 0 20px; border: 0; background: var(--accent-solid); color: #111; font: 700 14px var(--tac-font-display); cursor: pointer; }
+.fxTonightPrimary:disabled { opacity: .5; cursor: default; }
+:is(.fxGlobeBack, .fxTonightSecondary, .fxTonightPrimary, .fxHallOpen, .fxTonightClose):focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+/* The bar holds five entries now (放映厅 and 今天看什么 added): keep each label on one line and wrap on narrow screens. */
+.animePageTabBar { flex-wrap: wrap; }
+.animePageTab { white-space: nowrap; }
+.animePageTab.fxTonightButton { margin-left: auto; color: var(--brand); }
+.fxTonight { position: fixed; inset: 0; z-index: 2000; display: grid; place-items: center; padding: 24px; background: rgba(5, 6, 8, .72); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); animation: tacFadeIn .25s ease both; }
+.fxTonightPanel { display: flex; flex-direction: column; width: min(880px, 100%); max-height: calc(100dvh - 48px); overflow: hidden; border: 1px solid var(--stroke-strong); border-top: 3px solid var(--accent-solid); background: var(--tac-panel); color: var(--text); }
+.fxTonightPanel header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 22px 26px 8px; }
+.fxTonightPanel h2 { margin: 0; font: 700 28px/1.2 var(--tac-font-display); }
+.fxTonightPanel header p { margin: 6px 0 0; font-size: 13px; color: var(--text-soft); }
+.fxTonightClose { flex-shrink: 0; height: 32px; padding: 0 14px; border: 1px solid var(--stroke-strong); background: transparent; color: var(--text-soft); font: 600 13px var(--tac-font-display); cursor: pointer; }
+.fxTonightStage { flex: 1 1 auto; min-height: 0; display: grid; place-items: center; overflow: hidden; background: radial-gradient(ellipse at 50% 55%, var(--tac-glow), transparent 62%); }
+.fxTonightStatus { margin: 60px 0; color: var(--text-soft); }
+.fxTonightPanel footer { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 26px 20px; border-top: 1px solid var(--stroke); }
+.fxTonightChoice { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.fxTonightChoice strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 20px var(--tac-font-display); }
+.fxTonightChoice span { font-size: 13px; color: var(--text-soft); }
+.fxTonightChoice.muted { font-size: 13px; color: var(--text-faint); }
+.fxTonightActions { display: flex; flex-shrink: 0; gap: 10px; }
+
+/* ---- 放映厅 poster ring (AnimeShowcase, j7bjpwq) ------------------------ */
+.fxHall { display: flex; flex-direction: column; gap: 16px; }
+.fxMoods { display: flex; flex-wrap: wrap; gap: 8px; }
+.fxMood { height: 32px; padding: 0 14px; border: 1px solid var(--stroke-strong); background: transparent; color: var(--text-soft); font: 600 13px var(--tac-font-display); cursor: pointer; transition: background .2s, color .2s, border-color .2s; }
+.fxMood:hover { color: var(--text); border-color: var(--brand); }
+.fxMood.active { border-color: var(--accent-solid); background: var(--accent-solid); color: #111; }
+.fxHallBody { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(280px, 1fr); gap: 22px; }
+.fxHallStage { position: relative; min-height: 420px; overflow: hidden; border: 1px solid var(--stroke); background: radial-gradient(ellipse at 50% 92%, color-mix(in srgb, var(--accent-solid) 16%, transparent), transparent 58%), #07090c; }
+.fxRing { --fx-yaw: 0deg; position: absolute; inset: 0 0 46px; display: grid; place-items: center; perspective: 1500px; cursor: grab; user-select: none; touch-action: pan-y; }
+.fxRing.fxDragging { cursor: grabbing; }
+.fxRingTrack { position: relative; width: 148px; height: 210px; transform-style: preserve-3d; transform: translateZ(calc(var(--fx-r) * -1)) rotateY(var(--fx-yaw)); }
+.fxPoster { position: absolute; inset: 0; padding: 0; border: 1px solid rgba(255, 255, 255, .14); background: #111; cursor: pointer; backface-visibility: hidden; filter: brightness(.5) saturate(.75); -webkit-box-reflect: below 8px linear-gradient(transparent 62%, rgba(255, 255, 255, .2)); transition: filter .35s, border-color .2s, box-shadow .35s; }
+.fxPoster img { display: block; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+.fxPoster.front { filter: none; border-color: var(--accent-solid); box-shadow: 0 0 0 2px var(--accent-solid), 0 26px 60px rgba(0, 0, 0, .6); }
+.fxPoster:focus-visible { outline: 2px solid var(--accent-solid); outline-offset: 4px; }
+.fxHallNav { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: center; gap: 16px; height: 46px; border-top: 1px solid rgba(255, 255, 255, .08); color: #a7b0ba; font: 600 13px var(--tac-font-mono); }
+.fxHallNav button { width: 36px; height: 30px; border: 1px solid rgba(255, 255, 255, .22); background: transparent; color: #e9edf0; font-size: 18px; line-height: 1; cursor: pointer; }
+.fxHallNav button:hover:not(:disabled) { border-color: var(--accent-solid); color: var(--accent-solid); }
+.fxHallNav button:disabled { opacity: .4; cursor: default; }
+.fxHallEmpty { position: absolute; inset: 0 0 46px; display: grid; place-items: center; margin: 0; color: #a7b0ba; }
+.fxHallInfo { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 22px 24px; border: 1px solid var(--stroke); border-left: 3px solid var(--accent-solid); background: var(--surface); animation: fxHallIn .4s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes fxHallIn { from { opacity: 0; transform: translateY(8px); } }
+.fxHallInfo h3 { margin: 0; font: 700 26px/1.2 var(--tac-font-display); color: var(--text); }
+.fxHallOriginal { margin: -6px 0 0; font-size: 13px; color: var(--text-faint); }
+.fxHallInfo dl { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.7fr) minmax(0, .9fr); gap: 8px; margin: 0; }
+.fxHallInfo dl > div { padding: 8px 10px; border: 1px solid var(--stroke); }
+.fxHallInfo dt { font: 600 11px var(--tac-font-display); letter-spacing: .06em; color: var(--text-faint); }
+.fxHallInfo dd { margin: 4px 0 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 16px var(--tac-font-mono); color: var(--text); }
+.fxHallTags { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.fxHallTags li { padding: 3px 8px; border: 1px solid var(--stroke-strong); font-size: 12px; color: var(--text-soft); }
+.fxHallSummary { display: -webkit-box; margin: 0; overflow: hidden; -webkit-line-clamp: 6; -webkit-box-orient: vertical; white-space: pre-line; font-size: 13px; line-height: 1.75; color: var(--text-soft); }
+.fxHallOpen { align-self: flex-start; margin-top: auto; }
+.fxHallLoading { color: var(--text-soft); }
+
+/* ---- 唱片架 (CdShelf, vzs43d0) ------------------------------------------ */
+.fxCdPane { display: flex; flex-direction: column; gap: 12px; }
+.fxCdLayouts { display: flex; gap: 6px; }
+.fxCdLayout { flex: 1; height: 30px; border: 1px solid var(--stroke-strong); background: transparent; color: var(--text-soft); font: 600 12px var(--tac-font-display); cursor: pointer; }
+.fxCdLayout.active { border-color: var(--accent-solid); background: var(--accent-solid); color: #111; }
+.fxCdStage { --fx-yaw: 0deg; position: relative; flex-shrink: 0; height: 260px; overflow: hidden; perspective: 900px; border: 1px solid var(--stroke); background: radial-gradient(ellipse at 50% 88%, var(--tac-glow), transparent 64%), var(--surface-muted); user-select: none; }
+.fxCdStage.layout-ring { cursor: grab; touch-action: pan-y; }
+.fxCdRig { position: absolute; left: 50%; top: 50%; width: 0; height: 0; transform-style: preserve-3d; transition: transform .6s cubic-bezier(.2, .8, .2, 1); }
+.fxCdStage.layout-shelf .fxCdRig { transform: rotateX(-8deg) rotateY(-14deg); }
+.fxCdStage.layout-stack .fxCdRig { transform: rotateX(-16deg) translateY(16px); }
+.fxCdStage.layout-ring .fxCdRig { transform: translateZ(calc(var(--fx-ring) * -1)) rotateX(-6deg) rotateY(var(--fx-yaw)); transition: none; }
+.fxCd { --cd: 92px; --depth: 10px; position: absolute; left: calc(var(--cd) / -2); top: calc(var(--cd) / -2); width: var(--cd); height: var(--cd); padding: 0; border: 0; background: none; cursor: pointer; transform-style: preserve-3d; transition: transform .6s cubic-bezier(.2, .8, .2, 1); }
+.fxCd:focus-visible { outline: 2px solid var(--brand); outline-offset: 3px; }
+.fxCd > span { position: absolute; display: block; }
+.fxCdFront { inset: 0; overflow: hidden; transform: translateZ(calc(var(--depth) / 2)); border: 1px solid rgba(255, 255, 255, .35); background: #20252b; }
+.fxCdFront img { display: block; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+.fxCdFront i { display: grid; place-items: center; width: 100%; height: 100%; font-style: normal; font-size: 28px; color: var(--accent-solid); }
+.fxCdFront::after { content: ""; position: absolute; inset: 0; background: linear-gradient(115deg, rgba(255, 255, 255, .3), transparent 38%); }
+.fxCdBack { inset: 0; transform: rotateY(180deg) translateZ(calc(var(--depth) / 2)); border: 1px solid rgba(255, 255, 255, .2); background: #15191e; }
+.fxCdSpine, .fxCdEdge { top: 0; width: var(--depth); height: 100%; overflow: hidden; border: 1px solid rgba(255, 255, 255, .16); }
+.fxCdSpine { left: calc(var(--depth) / -2); transform: rotateY(-90deg); background: linear-gradient(90deg, #2c333b, #1a1f25); }
+.fxCdSpine b { display: block; height: 100%; padding: 4px 0; overflow: hidden; writing-mode: vertical-rl; white-space: nowrap; text-overflow: ellipsis; font: 600 8px/8px var(--tac-font-display); color: #cfd6dd; }
+.fxCd.now .fxCdSpine { background: var(--accent-solid); }
+.fxCd.now .fxCdSpine b { color: #111; }
+/* Dim with a filter on the faces: opacity on the case would flatten its 3D and show the back. */
+.fxCd.played :is(.fxCdFront, .fxCdSpine) { filter: brightness(.62) saturate(.7); }
+.fxCdEdge { right: calc(var(--depth) / -2); transform: rotateY(90deg); background: #1d2228; }
+.fxCdDisc { inset: 5px; border-radius: 50%; background: radial-gradient(circle, #0c0e10 0 9%, rgba(255, 255, 255, .7) 9.5% 11.5%, transparent 12%), repeating-radial-gradient(circle, rgba(0, 0, 0, .06) 0 1px, transparent 1px 3px), conic-gradient(from 20deg, #d7dbe0, #fdfdfc, #c5ced6, #ffe6a3, #bff2ff, #e9dcf5, #d7dbe0); transform: translateZ(0); transition: transform .7s cubic-bezier(.2, .8, .2, 1) .12s; }
+.fxCd.open .fxCdDisc { transform: translateX(58%) translateZ(1px); }
+.fxCd.open.spinning .fxCdDisc { animation: fxDiscSpin 1.8s linear .8s infinite; }
+@keyframes fxDiscSpin { from { transform: translateX(58%) translateZ(1px) rotate(0deg); } to { transform: translateX(58%) translateZ(1px) rotate(360deg); } }
+.fxCdCaption { display: flex; flex-direction: column; gap: 3px; min-height: 40px; font-size: 12px; color: var(--text-soft); }
+.fxCdCaption strong { font: 700 15px var(--tac-font-display); color: var(--text); }
+
+/* ---- TV standby helix (ChannelHelix, lqf6134) -------------------------- */
+.fxHelix { --fx-helix-r: 220px; --fx-yaw: 0deg; position: relative; display: grid; place-items: center; width: 100%; height: calc(var(--fx-height) + 150px); max-height: 100%; min-height: 340px; overflow: hidden; perspective: 1100px; cursor: grab; user-select: none; touch-action: pan-y; }
+.fxHelix.fxDragging { cursor: grabbing; }
+/* The player area centres a shrink-wrapped empty state; let it span the width so the helix has room. */
+.tvEmptyState:has(> .fxHelix) { align-self: stretch; }
+.fxHelixSpine { position: relative; width: 0; height: 0; transform-style: preserve-3d; transform: rotateX(-12deg) rotateY(var(--fx-yaw)); }
+.fxHelixItem { position: absolute; left: -58px; top: -17px; display: flex; align-items: center; gap: 6px; width: 116px; height: 34px; padding: 0 8px; border: 1px solid var(--stroke-strong); background: var(--surface-strong); color: var(--text); font: 600 11px var(--tac-font-display); cursor: pointer; backface-visibility: hidden; transition: border-color .2s, background .2s; }
+.fxHelixItem img { flex-shrink: 0; width: 32px; height: 22px; object-fit: contain; pointer-events: none; }
+.fxHelixItem span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fxHelixItem:hover, .fxHelixItem:focus-visible { outline: none; border-color: var(--accent-solid); background: var(--surface); }
+.fxDither { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; pointer-events: none; }
+
+@media (max-width: 760px) {
+  .fxHallBody { grid-template-columns: minmax(0, 1fr); }
+  .fxHallStage { min-height: 340px; }
+  .fxHallInfo dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fxTonight { padding: 0; }
+  .fxTonightPanel { width: 100%; height: 100dvh; max-height: none; border: 0; border-top: 3px solid var(--accent-solid); }
+  .fxTonightPanel footer { flex-direction: column; align-items: stretch; }
+  .fxTonightActions > button { flex: 1; }
+  .fxHelix { --fx-helix-r: 150px; min-height: 300px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fxSphereFace, .fxPoster, .fxCd, .fxCdRig, .fxCdDisc { transition: none; }
+  .fxCd.open.spinning .fxCdDisc { animation: none; }
+  .fxHallInfo, .fxTonight { animation: none; }
+}

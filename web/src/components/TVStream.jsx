@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Hls from "hls.js";
 import { getMediaToken } from "../media/streamToken";
 import { EquipmentVisual } from "../ui/OperationsDisplay";
+import ChannelHelix from "../fx/ChannelHelix";
 import { Spinner } from "@fluentui/react-components";
 import {
   AddRegular,
@@ -535,7 +536,7 @@ export default function TVStream({ authToken, setMessage }) {
 
   // ── Render ──────────────────────────────────────────────────
   return (
-    <section className="workspacePage tvWorkspacePage"><header className="moduleHeading"><div><span className="industrialEyebrow">07 / LIVE SIGNAL</span><h2>TV 直播</h2><p>选择信号，打开你的实时视界。</p></div><span className="monoLabel">LIVE BROADCAST TERMINAL</span></header>
+    <section className="workspacePage tvWorkspacePage"><header className="moduleHeading"><div><h2>TV 直播</h2><p>选一个频道开始看；直播源在列表上方切换或添加。</p></div></header>
     <div className="tvStreamRoot">
       {/* Sidebar */}
       <aside className={`tvSidebar${sidebarCollapsed ? " tvSidebarCollapsed" : ""}`}>
@@ -749,7 +750,7 @@ export default function TVStream({ authToken, setMessage }) {
       <div className="tvPlayerArea">
         {!selectedChannel ? (
           <div className="tvEmptyState">
-            <EquipmentVisual kind="media" className="tvStandbyArtwork"/>
+            <ChannelHelix channels={channels} onSelect={selectChannel} fallback={<EquipmentVisual kind="media" className="tvStandbyArtwork"/>} />
             <span>选择频道开始观看</span>
           </div>
         ) : (
@@ -780,7 +781,7 @@ export default function TVStream({ authToken, setMessage }) {
         {selectedChannel && (
           <div className="tvNowPlaying">
             <span className="tvNowPlayingName">{selectedChannel.name}</span>
-            {playState === "playing" && <span className="tvLiveBadge">LIVE</span>}
+            {playState === "playing" && <span className="tvLiveBadge">直播中</span>}
             {currentAttempt && selectedChannel.lines.length > 1 && (
               <button type="button" className="tvBtn" onClick={switchLine} title={currentAttempt.proxy ? "经服务器中转" : "直连"}>
                 线路 {currentAttempt.lineIdx + 1}/{selectedChannel.lines.length} · 换线路

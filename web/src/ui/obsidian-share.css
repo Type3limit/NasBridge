@@ -1,0 +1,59 @@
+/* Public share page in the obsidian look: the same light field and glass as
+   the app, sized for one file. Loaded by share-main.jsx after
+   obsidian-base.css; everything here is scoped to .obsShare. */
+
+.obsShare { height: auto; min-height: 100dvh; overflow: visible; padding: 0; background: transparent; }
+.obsShareBar { position: relative; z-index: 2; display: flex; align-items: center; justify-content: space-between; padding: 18px clamp(20px, 4vw, 48px); }
+.obsShareBar .themeSwitch {
+  display: grid; place-items: center; width: 40px; height: 40px; padding: 0;
+  border: 1px solid var(--glass-edge); border-radius: 50%; background: var(--glass-soft); color: var(--text-soft); cursor: pointer;
+}
+.obsShareBar .themeSwitch:hover { border-color: var(--glass-edge-strong); color: var(--text); }
+
+.obsShare .shareStandaloneShell { width: min(1160px, calc(100% - 40px)); margin: 6px auto 0; gap: 18px; }
+
+/* Top-level panels are glass slabs; panels inside the hero are tints. */
+.obsShare .shareStandaloneShell > .surfaceCard,
+.obsShare .shareWorkspaceGrid > .surfaceCard {
+  border: 1px solid var(--glass-edge); border-radius: 28px; color: var(--text);
+  background: linear-gradient(180deg, var(--glass-shine), transparent 30%), var(--glass);
+  -webkit-backdrop-filter: blur(22px) saturate(1.5); backdrop-filter: blur(22px) saturate(1.5);
+  box-shadow: inset 0 1px 0 var(--glass-shine), var(--glass-depth);
+}
+.obsShare .shareHeroPanel { padding: 32px; border-top-width: 1px; }
+.obsShare .shareHeroPanel::after { content: none; }
+.obsShare .shareHeroPanel .surfaceCard {
+  border: 1px solid var(--glass-edge); border-radius: 22px; background: color-mix(in srgb, var(--text) 4%, transparent); box-shadow: none;
+}
+.obsShare .shareHeroIntro .fui-Caption1 { font-size: 13px; color: var(--text-soft); text-transform: none; letter-spacing: 0; }
+.obsShare .shareHeroHeadline > :first-child { margin-bottom: 8px; font: 650 38px/1.2 var(--font-sans); letter-spacing: -.015em; color: var(--text); }
+.obsShare .shareHeroHeadline > :not(:first-child) { font-size: 14px; line-height: 1.7; color: var(--text-soft); }
+.obsShare .shareHeroFacts { gap: 10px; }
+.obsShare .summaryPill { padding: 16px 18px; border: 1px solid var(--glass-edge); border-radius: 18px; background: color-mix(in srgb, var(--text) 4%, transparent); }
+.obsShare .shareHeroFacts .summaryPill > .fui-Text:first-child { font: 12.5px var(--font-sans); color: var(--text-faint); }
+.obsShare .shareHeroFacts .summaryPill > .fui-Text:last-child { font: 600 20px/1.3 var(--font-sans); color: var(--text); }
+.obsShare .sectionHeaderCompact > div > .fui-Text:first-child { font: 650 16px/1.3 var(--font-sans); color: var(--text); }
+.obsShare .sectionHeaderCompact > div > .fui-Text:last-child:not(:first-child) { font-size: 13px; color: var(--text-soft); }
+.obsShare .sharePreviewPanel .fui-Badge { border-color: var(--glass-edge-strong); background: transparent; }
+.obsShare .shareStandalonePreviewCard, .obsShare .shareStandaloneThumbFallback { overflow: hidden; border-radius: 18px; }
+.obsShare .shareStandaloneThumbFallback { border-color: var(--glass-edge); background: radial-gradient(60% 60% at 50% 45%, color-mix(in srgb, var(--prism-v) 14%, transparent), transparent 70%), color-mix(in srgb, var(--text) 3%, transparent); }
+.obsShare .shareStandaloneThumbFallback .obsOrb { --orb: 96px; }
+.obsShare .shareStandaloneActions { gap: 10px; }
+.obsShare .railMetric { padding: 18px; border: 1px solid var(--glass-edge); border-radius: 18px; background: color-mix(in srgb, var(--text) 4%, transparent); }
+.obsShare .railMetric > .fui-Text:first-child { font: 12.5px var(--font-sans); color: var(--text-faint); }
+.obsShare .shareMetricGrid .railMetric > .fui-Text:last-child { font: 600 16px/1.5 var(--font-sans); color: var(--text); }
+.obsShare .miniListRow { padding: 14px 16px; border: 1px solid var(--glass-edge); border-radius: 18px; background: color-mix(in srgb, var(--text) 4%, transparent); }
+.obsShare .miniListRow .miniListTitle { font: 600 15px var(--font-sans); }
+.obsShare .drawerSection { border-radius: 16px; }
+.obsShare .fui-Badge { border-radius: 999px; }
+.obsShare .fui-Caption1 { text-transform: none; letter-spacing: 0; }
+.obsShare .fxPrismBand { margin-top: 24px; }
+.obsShare .fxPrismLabel { font: 600 12.5px var(--font-sans); letter-spacing: 0; }
+
+@media (max-width: 760px) {
+  .obsShare .shareStandaloneShell { width: calc(100% - 24px); }
+  .obsShare .shareHeroPanel { padding: 22px 18px; }
+  .obsShare .shareHeroHeadline > :first-child { font-size: 26px; }
+  .obsShare .sectionHeaderCompact .fui-Badge { align-self: flex-start; }
+  .obsShareBar .obsWordmarkText { font-size: 22px; }
+}

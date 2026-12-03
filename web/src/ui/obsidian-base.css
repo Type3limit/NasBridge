@@ -1,0 +1,290 @@
+/* NAS Bridge / Obsidian base — shared by every entry page (app, share,
+   living room), loaded after the older layers so it wins.
+
+   1. Type   2. Light field   3. Glass   4. Interaction layer
+   5. Fluent controls   5b. Dialogs   5c. Dialogs on phones
+   6. Scrollbars and selection   7. Reduced motion
+
+   Colours come from tactical-tokens.css. The app shell and the modules are
+   in ui/obsidian.css. */
+
+/* ---------- 1. Type ---------- */
+/* Latin letters and figures only (CJK falls through to the system face). */
+@font-face {
+  font-family: "Instrument Sans";
+  src: url("../assets/fonts/instrument-sans-latin-wght.woff2") format("woff2");
+  font-weight: 400 700; font-style: normal; font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Instrument Serif";
+  src: url("../assets/fonts/instrument-serif-latin-400.woff2") format("woff2");
+  font-weight: 400; font-style: normal; font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+html { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; }
+body { color: var(--text); font-family: var(--font-sans); letter-spacing: 0; }
+.obsSerif { font-family: var(--font-serif); font-weight: 400; letter-spacing: -.01em; }
+/* The wordmark (ui/ObsidianShell.jsx) is shared by the app, sign-in and share pages. */
+.obsWordmark { display: inline-flex; align-items: center; gap: 10px; justify-self: start; color: var(--text); white-space: nowrap; }
+.obsGlyph { width: 30px; height: 30px; flex: 0 0 auto; }
+.obsWordmarkText { font-size: 26px; line-height: 1; }
+
+/* ---------- 2. Light field ---------- */
+/* The field sits under everything (z-index -1); html carries the base colour,
+   so body and #root stay clear for it. */
+body, #root { background: transparent !important; }
+.lightField { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; background: var(--field-base); }
+.lightField canvas { display: block; width: 100%; height: 100%; }
+.lightField::after { /* fine grain keeps the dark gradients from banding */
+  content: ""; position: absolute; inset: 0; opacity: .05; mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+:root { --f1: rgba(255, 179, 71, .22); --f2: rgba(31, 181, 201, .15); --f3: rgba(123, 92, 255, .17); }
+:root[data-field="explorer"] { --f1: rgba(109, 92, 255, .2); --f2: rgba(31, 181, 201, .14); --f3: rgba(255, 179, 71, .1); }
+:root[data-field="chat"] { --f1: rgba(255, 95, 210, .17); --f2: rgba(123, 92, 255, .2); --f3: rgba(255, 179, 71, .1); }
+:root[data-field="terminals"] { --f1: rgba(94, 231, 255, .16); --f2: rgba(19, 143, 158, .2); --f3: rgba(255, 179, 71, .12); }
+:root[data-field="transfers"] { --f1: rgba(255, 179, 71, .2); --f2: rgba(94, 231, 255, .15); --f3: rgba(255, 95, 210, .1); }
+:root[data-field="shares"] { --f1: rgba(255, 211, 110, .2); --f2: rgba(255, 95, 210, .14); --f3: rgba(94, 231, 255, .12); }
+:root[data-field="tv"] { --f1: rgba(255, 77, 94, .12); --f2: rgba(59, 91, 255, .16); --f3: rgba(255, 179, 71, .07); }
+:root[data-field="anime"] { --f1: rgba(255, 95, 210, .15); --f2: rgba(255, 179, 71, .14); --f3: rgba(59, 91, 255, .14); }
+:root[data-field="access"] { --f1: rgba(255, 179, 71, .2); --f2: rgba(123, 92, 255, .16); --f3: rgba(94, 231, 255, .12); }
+:root[data-theme="light"] { --f1: rgba(255, 170, 60, .26); --f2: rgba(0, 163, 196, .16); --f3: rgba(139, 92, 246, .16); }
+:root[data-theme="light"][data-field="chat"], :root[data-theme="light"][data-field="anime"] { --f1: rgba(224, 57, 159, .16); --f2: rgba(139, 92, 246, .18); --f3: rgba(255, 170, 60, .18); }
+:root[data-theme="light"][data-field="terminals"], :root[data-theme="light"][data-field="explorer"] { --f1: rgba(0, 163, 196, .16); --f2: rgba(139, 92, 246, .16); --f3: rgba(255, 170, 60, .16); }
+.lightField.static {
+  background:
+    radial-gradient(60% 55% at 16% 10%, var(--f1), transparent 70%),
+    radial-gradient(52% 50% at 88% 26%, var(--f2), transparent 70%),
+    radial-gradient(70% 60% at 58% 104%, var(--f3), transparent 72%),
+    var(--field-base);
+}
+
+/* ---------- 3. Glass ---------- */
+/* .obsGlass is the material: a translucent slab that blurs the light field
+   behind it, a top shine, and a thin prism rim where light catches the edge. */
+.obsGlass {
+  position: relative;
+  background: linear-gradient(180deg, var(--glass-shine), transparent 38%), var(--glass);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.5);
+  backdrop-filter: blur(var(--glass-blur)) saturate(1.5);
+  border: 1px solid var(--glass-edge);
+  border-radius: var(--radius-lg);
+  box-shadow: inset 0 1px 0 var(--glass-shine), var(--glass-depth);
+}
+.obsRim { position: relative; }
+.obsGlass::before, .obsRim::before {
+  content: ""; position: absolute; inset: -1px; z-index: 0; border-radius: inherit; padding: 1px; pointer-events: none;
+  background: linear-gradient(115deg, color-mix(in srgb, var(--prism-c) 75%, transparent), transparent 24%, transparent 66%, color-mix(in srgb, var(--prism-m) 60%, transparent) 84%, color-mix(in srgb, var(--prism-g) 80%, transparent));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude;
+  opacity: .42; transition: opacity .35s var(--ease-out);
+}
+:root[data-theme="light"] .obsGlass::before, :root[data-theme="light"] .obsRim::before { opacity: .55; }
+.obsPrismText {
+  background: var(--prism); -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+
+/* ---------- 4. Interaction layer ---------- */
+/* Every control presses in and springs back. `scale` composes with whatever
+   transform an element already has (3D posters, cards), so nothing jumps. */
+:where(button, [role="button"], [role="tab"], [role="menuitem"], [role="option"], summary, label.fui-Checkbox, .fui-Button) {
+  transition: scale .34s var(--ease-spring), background-color .2s ease, border-color .2s ease, color .2s ease, box-shadow .25s ease, opacity .2s ease;
+}
+:where(button, [role="button"], [role="tab"], [role="menuitem"], [role="option"], .fui-Button):not(:disabled):active { scale: .965; transition-duration: .09s; }
+:where(button, a[href], [role="button"], [role="tab"], [role="option"], input, select, textarea, summary, [tabindex]:not([tabindex="-1"])):focus-visible {
+  outline: 2px solid var(--brand); outline-offset: 3px;
+}
+/* Pointer light: fx/interaction.js writes --mx/--my on hover. */
+:root { --sheen: rgba(255, 255, 255, .16); }
+:root[data-theme="light"] { --sheen: rgba(255, 255, 255, .95); }
+:root .fui-Button:not(:disabled):hover, .iconActionButton:not(:disabled):hover, .obsLight:hover {
+  background-image: radial-gradient(90px circle at var(--mx, 50%) var(--my, 50%), var(--sheen), transparent 70%);
+}
+/* Tilt: cards marked data-fx-tilt lean toward the pointer (interaction.js). */
+[data-fx-tilt] { transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform .5s var(--ease-out), scale .34s var(--ease-spring), background-color .2s ease, box-shadow .3s ease, border-color .3s ease; }
+[data-fx-tilt].fxTilting { transition: transform .12s linear, scale .34s var(--ease-spring), background-color .2s ease, box-shadow .3s ease, border-color .3s ease; }
+
+/* Glass orb: stands in for the old line-art equipment drawings and file
+   placeholders. Size with --orb (or let the wrapper decide); tinted by kind. */
+.obsOrbWrap { display: grid; place-items: center; min-width: 0; min-height: 0; }
+.obsOrbWrap > .obsOrb { --orb: min(132px, 70%); }
+.obsOrb {
+  --hue: var(--brand);
+  position: relative; display: grid; place-items: center; flex: 0 0 auto; width: var(--orb, 96px); aspect-ratio: 1; border-radius: 50%; color: var(--hue);
+  background:
+    radial-gradient(circle at 32% 24%, rgba(255, 255, 255, .3), transparent 40%),
+    radial-gradient(circle at 50% 115%, color-mix(in srgb, var(--hue) 46%, transparent), transparent 68%),
+    color-mix(in srgb, var(--hue) 10%, var(--glass));
+  border: 1px solid color-mix(in srgb, var(--hue) 36%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .28), inset 0 -10px 24px color-mix(in srgb, var(--hue) 24%, transparent), 0 18px 40px -14px color-mix(in srgb, var(--hue) 50%, transparent);
+  transition: transform .4s var(--ease-spring);
+}
+.obsOrb svg { width: 44%; height: 44%; }
+.obsOrb.media, .obsOrb.video { --hue: var(--prism-m); }
+.obsOrb.chat { --hue: var(--prism-v); }
+.obsOrb.node, .obsOrb.audio { --hue: var(--prism-c); }
+.obsOrb.share, .obsOrb.image { --hue: var(--prism-g); }
+.obsOrb.archive, .obsOrb.document { --hue: #8f7bff; }
+:root[data-theme="light"] .obsOrb.archive, :root[data-theme="light"] .obsOrb.document { --hue: #6a4fe0; }
+:root[data-theme="light"] .obsOrb { background: radial-gradient(circle at 32% 24%, rgba(255, 255, 255, .9), transparent 42%), radial-gradient(circle at 50% 115%, color-mix(in srgb, var(--hue) 30%, transparent), transparent 68%), color-mix(in srgb, var(--hue) 8%, #fff); }
+
+/* CSS stand-in for the glass core (and the module loader): clear glass faces
+   with a prism cast, a serif numeral in front, an amber dial ring. */
+.fxCubeRing { border-color: color-mix(in srgb, var(--brand) 45%, transparent); background: repeating-conic-gradient(color-mix(in srgb, var(--brand) 70%, transparent) 0 .7deg, transparent .7deg 5deg); }
+.fxCubeFace { border-color: rgba(255, 255, 255, .38); background: linear-gradient(135deg, rgba(255, 255, 255, .2), color-mix(in srgb, var(--prism-v) 12%, transparent) 55%, color-mix(in srgb, var(--prism-c) 16%, transparent)); box-shadow: inset 0 0 calc(var(--fx-cube) * .22) color-mix(in srgb, var(--prism-m) 20%, transparent); }
+:root[data-theme="light"] .fxCubeFace { border-color: rgba(60, 40, 120, .28); background: linear-gradient(135deg, rgba(255, 255, 255, .7), color-mix(in srgb, var(--prism-v) 14%, transparent) 55%, color-mix(in srgb, var(--prism-c) 14%, transparent)); }
+.fxCubeNumber { position: absolute; font: 400 calc(var(--fx-cube) * .66)/1 var(--font-serif); letter-spacing: -.02em; color: var(--text); text-shadow: 0 0 calc(var(--fx-cube) * .14) var(--amber-glow); pointer-events: none; }
+
+/* Equaliser: smooth prism bars instead of stacked amber pixels. */
+.fxEq { gap: 3px; }
+.fxEq i { border-radius: 2px; background: linear-gradient(to top, var(--prism-c), var(--prism-m) 60%, var(--brand)); }
+
+/* ---------- 5. Fluent controls ---------- */
+:root .fui-Button { border-radius: 999px; font-weight: 580; letter-spacing: .01em; }
+:root .fui-Input, :root .fui-Textarea, :root .fui-Dropdown, :root .fui-Combobox, :root .fui-Select__select, :root .fui-SpinButton {
+  border-radius: 12px;
+}
+:root .fui-Input::after, :root .fui-Textarea::after, :root .fui-Dropdown::after, :root .fui-Combobox::after { display: none; }
+:root .fui-Input:focus-within, :root .fui-Textarea:focus-within, :root .fui-Dropdown:focus-within, :root .fui-Combobox:focus-within {
+  border-color: var(--brand); box-shadow: 0 0 0 4px var(--accent-bg);
+}
+:root .fui-Listbox, :root .fui-PopoverSurface, :root .fui-MenuPopover {
+  background: var(--glass-strong); -webkit-backdrop-filter: blur(26px) saturate(1.6); backdrop-filter: blur(26px) saturate(1.6);
+  border: 1px solid var(--glass-edge); border-radius: 16px; box-shadow: var(--shadow-lg); padding: 6px;
+}
+:root .fui-Option, :root .fui-MenuItem { border-radius: 10px; }
+:root .fui-Option[aria-selected="true"] { background: var(--accent-bg); color: var(--text); }
+:root .fui-Badge { border-radius: 999px; font-weight: 600; letter-spacing: .01em; text-transform: none; }
+:root .fui-Field__label, :root .fui-Label { color: var(--text-soft); font-weight: 520; }
+
+/* ---------- 5b. Dialogs ---------- */
+/* One thick pane over a dimmed, blurred page. The overlay does the blurring
+   (it is the backdrop root), so the pane itself is a strong tint, and the
+   sections inside it are faint washes rather than boxes. Desktop centres the
+   sheets; phones keep them as bottom sheets. */
+:root .overlay {
+  background: color-mix(in srgb, var(--field-base) 52%, transparent);
+  -webkit-backdrop-filter: blur(12px) saturate(1.25); backdrop-filter: blur(12px) saturate(1.25);
+}
+:root .modalWindow {
+  border: 1px solid var(--glass-edge-strong) !important; border-radius: 28px;
+  background: linear-gradient(180deg, var(--glass-shine), transparent 140px), var(--glass-strong);
+  box-shadow: inset 0 1px 0 var(--glass-shine), 0 40px 90px -20px rgba(0, 0, 0, .6);
+  clip-path: none;
+}
+:root[data-theme="light"] .modalWindow { box-shadow: inset 0 1px 0 #fff, 0 40px 90px -24px rgba(30, 26, 60, .32); }
+@media (min-width: 761px) {
+  :root .drawerOverlay { align-items: center; }
+  :root .drawerSheet { border-radius: 28px; }
+  :root .drawerHandle { display: none; }
+}
+:root .modalHeader { margin: 0 0 18px; padding: 2px 0 16px; border-bottom: 1px solid var(--glass-edge); background: transparent; }
+:root .modalHeader > .fui-Subtitle1,
+:root .modalHeader > div:first-child > .fui-Text:first-child { font: 650 22px/1.25 var(--font-sans); letter-spacing: -.01em; color: var(--text); }
+:root .modalHeader > div:first-child > .fui-Text:last-child:not(:first-child) { font-size: 13px; color: var(--text-soft); }
+:root .modalWindow .fui-Button.dialogIconOnlyButton { width: 36px; min-width: 36px; height: 36px; padding: 0; border-radius: 50%; }
+:root .modalWindow .fui-Button { border-color: var(--glass-edge-strong); background: color-mix(in srgb, var(--text) 5%, transparent); }
+:root .modalWindow .fui-Button:hover { border-color: var(--glass-edge-strong); background: color-mix(in srgb, var(--text) 10%, transparent); }
+:root .modalWindow .fui-Button.dialogPrimaryButton { border-color: transparent; background: var(--accent-solid); color: var(--on-accent); }
+:root .modalWindow .fui-Button.dialogPrimaryButton:hover { background: var(--brand-strong); color: var(--on-accent); }
+:root .modalWindow .fui-Button.dangerButton { border-color: color-mix(in srgb, var(--danger) 55%, transparent); background: var(--danger-bg); color: var(--danger); }
+:root .modalWindow.dangerModal { width: min(600px, 100%); }
+:root .uploadTargetContinue { min-height: 44px; } /* level with the 44px target dropdown beside it */
+:root .drawerSection { border: 1px solid var(--glass-edge); border-radius: 20px; background: color-mix(in srgb, var(--text) 3%, transparent); }
+:root .drawerFooterInline, :root .profileDialogFooter { gap: 10px; border-top-color: var(--glass-edge); }
+:root .profileDialogFooter { padding-top: 16px; }
+:root .fui-Input, :root .fui-Textarea, :root .fui-Dropdown { border-radius: 12px !important; }
+
+/* Profile: the holo card is the one container; its role already reads below the name. */
+:root .profileAvatarRow { padding: 0; border: 0; background: transparent; }
+:root .fxBadge { border: 1px solid var(--glass-edge); border-radius: 20px; background: color-mix(in srgb, var(--text) 4%, transparent); }
+:root .fxBadge::before { content: none; }
+
+/* Preview: no hazard stripe; the kind is a small tag, the toolbar one capsule. */
+:root .modalWindow.previewModal { padding: 0; border-radius: 26px; }
+:root .modalWindow.previewModal.pageFillActive { border-radius: 0; }
+:root .previewModal::before { content: none; }
+:root .previewModal .previewTopBar { padding: 14px 16px 12px 20px; border-bottom: 1px solid var(--glass-edge); background: transparent; }
+:root .previewModal .previewHeaderTag {
+  align-self: center; min-width: 0; height: 28px; padding: 0 12px; border-radius: 999px; clip-path: none;
+  background: var(--accent-bg); color: var(--brand); font: 600 12.5px/1 var(--font-sans); letter-spacing: 0;
+}
+:root .previewModal .previewHeaderTitle { font: 650 19px/1.3 var(--font-sans) !important; letter-spacing: -.005em; }
+:root .previewModal .previewHeaderEyebrow { font: 12px/1.3 var(--font-sans); letter-spacing: 0; color: var(--text-faint); }
+:root .previewModal .previewHeaderEyebrow .previewHeaderMime { margin: 0; padding: 0; border: 0; letter-spacing: 0; color: inherit; }
+:root .previewModal .previewToolbar { gap: 2px; padding: 4px; border: 1px solid var(--glass-edge); border-radius: 999px; background: color-mix(in srgb, var(--text) 4%, transparent); }
+:root .previewModal .previewToolbar > * + * { border-left: 0; }
+:root .previewModal .previewToolbarButton { width: 36px; height: 36px; min-width: 36px; border: 0; border-radius: 50%; }
+:root .previewModal .previewToolbarButton:hover { background: color-mix(in srgb, var(--text) 9%, transparent); }
+:root .previewModal .previewToolbarButton.active, :root .previewModal .previewToolbarButton:active { background: var(--accent-solid); color: var(--on-accent); }
+:root .previewModal .previewToolbar > .previewToolbarButton.danger { margin-left: 4px; border-left: 0; }
+:root .previewModal .previewToolbar .fui-Dropdown.previewResolutionDropdown { height: 36px; border: 0; border-radius: 999px !important; font-family: var(--font-sans); }
+:root .previewModal .playerSurface::after { content: none; }
+:root .previewModal .playerSurface > .fui-Caption1 { font-family: var(--font-sans); letter-spacing: 0; }
+/* Player controls (components/VideoPlayerControls), shared by the preview,
+   the share page and the big-screen player: round keys on the dark video
+   chrome, amber for what is on and for sending. */
+:root .previewControlButton {
+  width: 36px; min-width: 36px; height: 36px; border: 1px solid rgba(255, 255, 255, .16); border-radius: 50%;
+  background: rgba(255, 255, 255, .07); color: #f4f2ee; box-shadow: none;
+}
+:root .previewControlButton:hover { border-color: rgba(255, 255, 255, .28); background: rgba(255, 255, 255, .14); color: #fff; }
+:root .previewControlButton.active { border-color: rgba(255, 179, 71, .6); background: rgba(255, 179, 71, .2); color: #ffb347; }
+:root .previewModeChip.active { background: rgba(255, 179, 71, .22); color: #ffb347; }
+:root .previewTimelineRange::-webkit-slider-thumb { border-color: #ffb347; box-shadow: 0 0 0 4px rgba(255, 179, 71, .18), 0 2px 10px rgba(0, 0, 0, .4); }
+:root .previewTimelineRange::-moz-range-thumb { border-color: #ffb347; }
+:root .previewDanmakuSendButton { border: 0; border-radius: 999px; background: #ffb347; color: #1a1206; box-shadow: 0 12px 26px -12px rgba(255, 179, 71, .7); }
+:root .previewDanmakuSendButton:hover:not(:disabled) { background: #ff9a1f; }
+:root :is(.videoViewportControls, .lrPlayer) input { accent-color: #ffb347; }
+:root .previewModal .commentsHeader .fui-Badge { border-radius: 999px; }
+:root .previewModal :is(.commentEmptyCard, .commentLockedCard, .commentComposer) { border-radius: 18px; }
+:root .previewModal .commentEmptyCard { border-style: solid; border-color: var(--glass-edge); background: color-mix(in srgb, var(--text) 3%, transparent); }
+:root .commentEmptyCard { flex-direction: column; gap: 12px; }
+:root .commentEmptyIcon { border-radius: 50%; background: var(--accent-bg); color: var(--brand); }
+:root .commentEmptyText { margin: 0; font-size: 13px; color: var(--text-soft); }
+:root .previewModal :is(.commentComposer input, .commentComposer textarea) { border-radius: 12px; }
+:root .previewModal .commentIconButton { border-radius: 50%; }
+:root .unsupportedPreview { margin: 0 14px 14px; border: 1px solid var(--glass-edge); border-radius: 16px; background: color-mix(in srgb, var(--text) 3%, transparent); }
+
+/* Route schematic in the diagnostics sheet: pill stations. */
+.fxRouteBox rect { stroke: var(--glass-edge-strong); fill: color-mix(in srgb, var(--text) 4%, transparent); }
+.fxRouteBox.active rect { fill: var(--accent-bg); stroke: var(--brand); }
+.fxRouteTag { letter-spacing: 0; }
+
+/* ---------- 5c. Dialogs on phones ---------- */
+/* Dialogs are portaled to <body>, hence :root rather than .obsPhone. */
+@media (max-width: 760px) {
+  /* The holo badge wraps avatar and name; the legacy phone grid gave it a 72px column. */
+  :root .profileAvatarRow > .fxBadge { grid-column: 1 / -1; }
+}
+@media (max-width: 520px) {
+  /* Below 520px the legacy sheet turns every .row into a one-column grid: in
+     dialog headers that stacks the close button, in the diagnostics drawer it
+     stretches status badges into bars. */
+  :root .modalHeader .row { display: flex; flex-wrap: nowrap; }
+  :root .diagnosticsDrawer .row { display: flex; flex-wrap: wrap; align-items: center; }
+  /* Nine preview keys fit one line at 30px. No sideways scroll: it would clip
+     the tag and summary popups anchored inside the toolbar. With an HLS stream
+     the toolbar also holds the 边转边播 badge and the resolution dropdown:
+     they move after the keys, so they wrap as one second row. */
+  :root .previewModal .previewToolbar { gap: 0; border-radius: 20px; }
+  :root .previewModal .previewToolbarButton { flex: 0 0 auto; width: 30px; height: 30px; min-width: 30px; }
+  :root .previewModal .previewToolbar > .fui-Badge,
+  :root .previewModal .previewToolbar > .previewResolutionDropdown { order: 1; }
+}
+@media (max-width: 380px) {
+  :root .previewModal .previewToolbar { padding: 2px; }
+  :root .previewModal .previewToolbarButton { flex: 0 0 auto; width: 27px; height: 30px; min-width: 27px; }
+}
+
+/* ---------- 6. Scrollbars and selection ---------- */
+* { scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .16) transparent; }
+:root[data-theme="light"] * { scrollbar-color: rgba(18, 20, 40, .22) transparent; }
+::selection { background: rgba(255, 179, 71, .34); color: inherit; }
+
+/* ---------- 7. Reduced motion ---------- */
+@media (prefers-reduced-motion: reduce) {
+  :where(button, [role="button"], [role="tab"], [role="menuitem"], [role="option"], .fui-Button):not(:disabled):active { scale: 1; }
+  [data-fx-tilt] { transform: none !important; }
+}
