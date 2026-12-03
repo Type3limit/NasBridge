@@ -872,8 +872,9 @@ body:has(.overlay) .musicShell { z-index: 0; }
 :root .musicDeckNow { margin: 0 16px; padding: 12px 16px 12px 12px; border: 1px solid var(--glass-edge); border-radius: 20px; background: var(--surface-strong); }
 :root .musicDeckNowCover { overflow: hidden; border-radius: 50%; }
 :root .musicDeckSeek, :root .musicDeckVolume { font: 11.5px var(--font-sans); letter-spacing: 0; color: var(--text-faint); }
-/* Play and skip sit above the volume: on desktop the record has no buttons of its own. */
-:root .musicDeckNow { grid-template-columns: 56px minmax(0, 1fr) auto; }
+/* Play and skip sit above the volume: on desktop the record has no buttons of its own.
+   Phones keep the old card: their mini bar has the buttons and the volume is hidden there. */
+@media (min-width: 761px) { :root .musicDeckNow { grid-template-columns: 56px minmax(0, 1fr) auto; } }
 .musicDeckNowSide { display: flex; flex-direction: column; align-items: stretch; gap: 8px; min-width: 76px; }
 .musicDeckNowControls { display: flex; justify-content: center; gap: 6px; }
 :root .musicDeckPlay { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%; background: var(--accent-solid); color: var(--on-accent); cursor: pointer; box-shadow: 0 0 14px var(--amber-glow); }
@@ -881,10 +882,7 @@ body:has(.overlay) .musicShell { z-index: 0; }
 :root .musicDeckPlay svg { width: 18px; height: 18px; }
 :root .musicDeckNowControls .musicDeckIconButton { width: 34px; min-width: 34px; height: 34px; padding: 0; }
 :root .musicDeckNowControls .musicDeckIconButton.vote { width: auto; padding: 0 10px; border-radius: 999px; font: 600 12px var(--font-sans); white-space: nowrap; }
-@media (max-width: 760px) {
-  :root .musicDeckNowSide { grid-column: 1 / -1; flex-direction: row; align-items: center; }
-  :root .musicDeckNowSide .musicDeckVolume { flex: 1 1 auto; }
-}
+@media (max-width: 760px) { :root .musicDeckNowSide { display: none; } }
 :root .musicDeckTabs { gap: 2px; margin: 14px 16px 0; padding: 4px; border: 1px solid var(--glass-edge); border-radius: 999px; background: var(--glass-soft); }
 :root .musicDeckTab { height: 32px; border: 0; border-radius: 999px; font: 600 13px var(--font-sans); }
 :root .musicDeckTab:hover:not(.active) { background: var(--glass-hover); color: var(--text); }
