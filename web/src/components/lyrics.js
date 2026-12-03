@@ -104,14 +104,18 @@ export function activeLineIndex(lines, seconds) {
 }
 
 // Where the song is at `now` (performance.now() time), from a clock
-// { position, at, playing, duration }: the position read at `at`, moving on
-// while playing, never past the end.
+// { position, at, playing, duration, maxAhead }: the position read at `at`,
+// moving on while playing, never past the end, and never more than
+// `maxAhead` seconds past the reading when the clock has one.
 export function playbackPosition(clock, now) {
   if (!clock) {
     return 0;
   }
   const base = Number(clock.position) || 0;
-  const elapsed = clock.playing && Number.isFinite(clock.at) ? Math.max(0, (now - clock.at) / 1000) : 0;
+  let elapsed = clock.playing && Number.isFinite(clock.at) ? Math.max(0, (now - clock.at) / 1000) : 0;
+  if (Number.isFinite(clock.maxAhead)) {
+    elapsed = Math.min(elapsed, Math.max(0, clock.maxAhead));
+  }
   const duration = Number(clock.duration) || 0;
   return duration > 0 ? Math.min(base + elapsed, duration) : base + elapsed;
 }

@@ -5,9 +5,10 @@ const FOLLOW_PAUSE_MS = 6000;
 const SCROLL_KEYS = new Set(["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "]);
 
 // The index of the line being sung, from the player's clock
-// ({ position, at, playing, duration }, `at` in performance.now() time). One
-// timeout waits for the next line, so nothing runs per frame; a new clock
-// (each state update or audio tick) and a return to the tab re-sync it.
+// ({ position, at, playing, duration, maxAhead }, `at` in performance.now()
+// time). One timeout waits for the next line, so nothing runs per frame; a new
+// clock (each state update or audio tick) and a return to the tab re-sync it.
+// A line beyond the clock's reach waits for the next clock instead.
 export function useActiveLine(parsed, clock) {
   const [active, setActive] = useState(-1);
   useEffect(() => {
@@ -22,7 +23,8 @@ export function useActiveLine(parsed, clock) {
       const index = activeLineIndex(parsed.lines, seconds);
       setActive(index);
       const next = parsed.lines[index + 1];
-      if (clock?.playing && next) {
+      const reach = Number.isFinite(clock?.maxAhead) ? (Number(clock.position) || 0) + clock.maxAhead : Infinity;
+      if (clock?.playing && next && next.time <= reach) {
         timer = setTimeout(update, (next.time - seconds) * 1000 + 20);
       }
     };

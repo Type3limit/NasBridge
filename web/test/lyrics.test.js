@@ -65,3 +65,10 @@ test('the clock moves on only while playing and stops at the end', () => {
   assert.equal(playbackPosition({ position: 10, at: 1000, playing: true }, 500), 10);
   assert.equal(playbackPosition(null, 1000), 0);
 });
+
+test('a clock with a reach stops there until the next reading', () => {
+  const clock = { position: 10, at: 1000, playing: true, maxAhead: 0.5 };
+  assert.equal(playbackPosition(clock, 1300), 10.3);
+  assert.equal(playbackPosition(clock, 4000), 10.5);
+  assert.equal(playbackPosition({ ...clock, playing: false }, 4000), 10);
+});

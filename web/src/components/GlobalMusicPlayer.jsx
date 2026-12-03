@@ -277,15 +277,25 @@ export default function GlobalMusicPlayer({ p2p, clients = [], user = null, onTo
   const showCompactCover = Boolean(currentTrack?.coverUrl && coverLoadErrorTrackId !== currentTrackId);
   const progressValue = pendingSeek ?? (audioTrackId && audioTrackId === currentTrackId ? localTime : (trackWaitingForPlayback ? 0 : transportPosition));
   const progressPercent = currentDuration > 0 ? Math.max(0, Math.min(100, (progressValue / currentDuration) * 100)) : 0;
-  // Where the song is, for the lyrics: this browser's own audio while it is
-  // playing the track, otherwise the node's position from the last state.
-  const localAudioPlaying = Boolean(audioTrackId && audioTrackId === currentTrackId && audioRef.current && !audioRef.current.paused);
+  // Where the song is, for the lyrics: this browser's own audio when it has
+  // the track (as the progress bar does), otherwise the node's position from
+  // the last state.
+  const localAudioReady = Boolean(audioTrackId && audioTrackId === currentTrackId && audioRef.current);
+  const localAudioPlaying = localAudioReady && !audioRef.current.paused;
+  // The audio reports its time about four times a second. Its clock is
+  // stamped when a report arrives, not when a poll re-renders, and runs at
+  // most half a second past the last report, so when the audio stalls
+  // waiting for data the lyrics wait with it.
+  const localLyricClock = useMemo(
+    () => ({ position: localTime, at: performance.now(), playing: localAudioPlaying, duration: currentDuration, maxAhead: 0.5 }),
+    [localTime, localAudioPlaying, currentDuration]
+  );
   const lyricClock = useMemo(() => {
     if (pendingSeek != null) {
       return { position: pendingSeek, at: performance.now(), playing: false, duration: currentDuration };
     }
-    if (localAudioPlaying) {
-      return { position: localTime, at: performance.now(), playing: true, duration: currentDuration };
+    if (localAudioReady) {
+      return localLyricClock;
     }
     return {
       position: trackWaitingForPlayback ? 0 : transportPosition,
@@ -293,7 +303,7 @@ export default function GlobalMusicPlayer({ p2p, clients = [], user = null, onTo
       playing: Boolean(playerState?.isPlaying) && !trackWaitingForPlayback,
       duration: currentDuration
     };
-  }, [pendingSeek, localAudioPlaying, localTime, trackWaitingForPlayback, transportPosition, playerState?.receivedAt, playerState?.isPlaying, currentDuration]);
+  }, [pendingSeek, localAudioReady, localLyricClock, trackWaitingForPlayback, transportPosition, playerState?.receivedAt, playerState?.isPlaying, currentDuration]);
   const queueCount = queueItems.length;
   const queuedCandidateKeys = useMemo(() => new Set(queueItems.map((item) => `${String(item?.source || "")}:${String(item?.providerTrackId || "")}`)), [queueItems]);
   const cardOpen = !dragging && (cardPinnedOpen || popupOpen);
