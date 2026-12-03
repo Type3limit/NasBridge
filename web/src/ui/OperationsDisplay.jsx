@@ -2,7 +2,7 @@ import { lazy, Suspense, useMemo, useRef } from "react";
 import { ArrowSwapRegular, ChatMultipleRegular, ChevronDownRegular, DocumentRegular, FolderRegular, ImageRegular, MusicNote2Regular, ServerRegular, ShareRegular, VideoClipRegular } from "@fluentui/react-icons";
 import MusicCommandBoard from "../components/MusicCommandBoard";
 import ContourTerrain from "../fx/ContourTerrain";
-import MediaVortex from "../fx/MediaVortex";
+import MediaGalaxy from "../fx/MediaGalaxy";
 import SlotNumber from "../fx/SlotNumber";
 import NodeInstruments from "../fx/InstrumentPanel";
 import { LegalLine } from "./ObsidianShell";
@@ -35,12 +35,13 @@ function greeting(date = new Date()) {
 
 const NODE_STATE = { online: "在线", disabled: "停用" };
 
-// Command center (Obsidian). Screen 1: the newest media as a turning vortex
-// around the greeting and a one-line summary. Screen 2: the storage terrain as
-// the stage, four serif readouts along its foot, the modules as live
-// "stations" below, then the jukebox board and the node list. Screen 3: the
-// fun feed.
-export function OperationsOverview({ userName = "", tabs = [], onlineCount, clients, files, fileList = [], thumbMap = {}, getThumbKey, shares, uploads, downloads, onUpload, onDiagnostics, onRefresh, onNavigate }) {
+// Command center (Obsidian). Screen 1: the NAS as a galaxy round the greeting
+// and a one-line summary: an arm for each storage node, a star for each file,
+// the newest pictures and videos riding the arms as discs that open on click.
+// Screen 2: the storage terrain as the stage, four serif readouts along its
+// foot, the modules as live "stations" below, then the jukebox board and the
+// node list. Screen 3: the fun feed.
+export function OperationsOverview({ userName = "", tabs = [], onlineCount, clients, files, fileList = [], thumbMap = {}, getThumbKey, shares, uploads, downloads, onUpload, onDiagnostics, onRefresh, onNavigate, onOpen }) {
   const transfers = uploads + downloads;
   const stageRef = useRef(null);
   const toStage = () => stageRef.current?.scrollIntoView({ block: "start", behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
@@ -65,11 +66,11 @@ export function OperationsOverview({ userName = "", tabs = [], onlineCount, clie
     ? `${clients.length}\u00a0个存储节点里有\u00a0${onlineCount}\u00a0个在线，${files}\u00a0个文件已索引${transfers ? `，${transfers}\u00a0个传输正在进行` : ""}。`
     : "还没有存储节点接入。在存储机上启动 storage-client，它的图片和视频会出现在这里。";
   return <section className="obsHome workspacePage">
-    <MediaVortex files={fileList} thumbMap={thumbMap} getThumbKey={getThumbKey} cue={<button type="button" className="mvCue" onClick={toStage}>指挥中心<ChevronDownRegular aria-hidden="true"/></button>}>
+    <MediaGalaxy files={fileList} clients={clients} thumbMap={thumbMap} getThumbKey={getThumbKey} onOpen={onOpen} cue={<button type="button" className="mvCue" onClick={toStage}>指挥中心<ChevronDownRegular aria-hidden="true"/></button>}>
       <p className="mvGreeting">{userName ? `${greeting()}，${userName}` : greeting()}</p>
       <p className="mvSummary">{summary}</p>
       <div className="mvActions"><button type="button" className="obsAction primary obsLight" onClick={() => onNavigate("explorer")}>浏览文件</button></div>
-    </MediaVortex>
+    </MediaGalaxy>
     <div className="obsHomeStage" ref={stageRef}>
       <ContourTerrain className="obsHomeTerrain" nodes={terrainNodes} onSelect={() => onNavigate("terminals")}/>
       <header className="obsHomeHello">

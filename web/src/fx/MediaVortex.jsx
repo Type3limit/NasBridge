@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useFxTier } from "./env";
 
 /*
- * The first screen of 指挥中心 (after N233's agency hero on recent.design):
+ * The first screen of 指挥中心 where WebGL2 is missing, in place of the
+ * galaxy (fx/MediaGalaxy); after N233's agency hero on recent.design:
  * the newest pictures and videos on the NAS as discs on a tilted spiral that
  * turns slowly, iridescent streaks riding its rim, a calm greeting in the
  * middle. Slots without a thumbnail yet hold prism glass and fill as
