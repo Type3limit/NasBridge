@@ -244,6 +244,8 @@ export default function GlobalMusicPlayer({ p2p, clients = [], user = null, onTo
   const [pendingPlaybackTrackId, setPendingPlaybackTrackId] = useState("");
   const [localTime, setLocalTime] = useState(0);
   const [pendingSeek, setPendingSeek] = useState(null);
+  // The browser refused to start the audio (no click on the page yet).
+  const [audioBlocked, setAudioBlocked] = useState(false);
   const [searching, setSearching] = useState(false);
   const [popupOpen, setPopupOpen] = useState(false);
   const [deckTab, setDeckTab] = useState("shelf");
@@ -278,10 +280,12 @@ export default function GlobalMusicPlayer({ p2p, clients = [], user = null, onTo
   const progressValue = pendingSeek ?? (audioTrackId && audioTrackId === currentTrackId ? localTime : (trackWaitingForPlayback ? 0 : transportPosition));
   const progressPercent = currentDuration > 0 ? Math.max(0, Math.min(100, (progressValue / currentDuration) * 100)) : 0;
   // Where the song is, for the lyrics: this browser's own audio when it has
-  // the track (as the progress bar does), otherwise the node's position from
-  // the last state.
+  // the track (as the progress bar does), unless the browser will not let it
+  // start yet; then, as with no audio here, the node's position from the
+  // last state.
   const localAudioReady = Boolean(audioTrackId && audioTrackId === currentTrackId && audioRef.current);
   const localAudioPlaying = localAudioReady && !audioRef.current.paused;
+  const lyricsFollowAudio = localAudioReady && !audioBlocked;
   // The audio reports its time about four times a second. Its clock is
   // stamped when a report arrives, not when a poll re-renders, and runs at
   // most half a second past the last report, so when the audio stalls
@@ -294,7 +298,7 @@ export default function GlobalMusicPlayer({ p2p, clients = [], user = null, onTo
     if (pendingSeek != null) {
       return { position: pendingSeek, at: performance.now(), playing: false, duration: currentDuration };
     }
-    if (localAudioReady) {
+    if (lyricsFollowAudio) {
       return localLyricClock;
     }
     return {
@@ -303,7 +307,7 @@ export default function GlobalMusicPlayer({ p2p, clients = [], user = null, onTo
       playing: Boolean(playerState?.isPlaying) && !trackWaitingForPlayback,
       duration: currentDuration
     };
-  }, [pendingSeek, localAudioReady, localLyricClock, trackWaitingForPlayback, transportPosition, playerState?.receivedAt, playerState?.isPlaying, currentDuration]);
+  }, [pendingSeek, lyricsFollowAudio, localLyricClock, trackWaitingForPlayback, transportPosition, playerState?.receivedAt, playerState?.isPlaying, currentDuration]);
   const queueCount = queueItems.length;
   const queuedCandidateKeys = useMemo(() => new Set(queueItems.map((item) => `${String(item?.source || "")}:${String(item?.providerTrackId || "")}`)), [queueItems]);
   const cardOpen = !dragging && (cardPinnedOpen || popupOpen);
@@ -323,6 +327,9 @@ export default function GlobalMusicPlayer({ p2p, clients = [], user = null, onTo
       updateAudioError("");
       return true;
     } catch (error) {
+      if (error?.name === "NotAllowedError") {
+        setAudioBlocked(true);
+      }
       if (options.report !== false) {
         reportAudioEvent("autoplay-blocked", "已重新下载但 audio 播放被拦截，请再点一次播放按钮。", {
           isError: true,
@@ -1180,6 +1187,7 @@ export default function GlobalMusicPlayer({ p2p, clients = [], user = null, onTo
               });
             }}
             onPlaying={() => {
+              setAudioBlocked(false);
               setPendingPlaybackTrackId((value) => (value === currentTrackId ? "" : value));
               updateAudioNotice("");
               updateAudioError("");
