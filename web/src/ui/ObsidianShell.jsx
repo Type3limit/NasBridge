@@ -6,9 +6,10 @@ import ScrambleText from "../fx/ScrambleText";
  *
  * Wordmark (top left), a status capsule (top centre: nodes online, a line
  * that rotates through the live counts, the time), the actions cluster (top
- * right, built by App), and the navigation dock floating at the bottom centre
- * with a lens of amber light that slides to the active module. The light
- * field (fx/LightField.jsx) sits under all of it.
+ * right, built by App), and the navigation dock: a glass column down the left
+ * side, level with the module slab, with a lens of amber light that slides to
+ * the active module and a slot at its foot where the jukebox record sits.
+ * The light field (fx/LightField.jsx) sits under all of it.
  */
 
 export function BridgeGlyph({ className = "" }) {
@@ -66,8 +67,10 @@ export function StatusCapsule({ online, total, wsState, notes = [] }) {
   );
 }
 
-// Bottom navigation. The lens (a bead of amber light under glass) slides to
-// the active item; icons near the pointer swell a little, like a dock.
+// Side navigation. The lens (a bead of amber light under glass) slides to the
+// active item; icons near the pointer swell a little, like a dock. The empty
+// slot at the foot is where the jukebox (GlobalMusicPlayer, portaled to
+// <body>) parks its record; obsidian.css lines the two up.
 export function NavDock({ tabs, active, onSelect, splitAt = -1 }) {
   const listRef = useRef(null);
   const [lens, setLens] = useState(null);
@@ -75,7 +78,7 @@ export function NavDock({ tabs, active, onSelect, splitAt = -1 }) {
     const list = listRef.current;
     const button = list?.querySelector(`[data-dock="${CSS.escape(active)}"]`);
     if (!button) return;
-    setLens({ x: button.offsetLeft, w: button.offsetWidth });
+    setLens({ y: button.offsetTop, h: button.offsetHeight });
   };
   useLayoutEffect(measure, [active, tabs.length]);
   useEffect(() => {
@@ -89,8 +92,8 @@ export function NavDock({ tabs, active, onSelect, splitAt = -1 }) {
     if (event.pointerType === "touch") return;
     for (const item of listRef.current.querySelectorAll(".obsDockItem")) {
       const box = item.getBoundingClientRect();
-      const distance = Math.abs(event.clientX - (box.left + box.width / 2));
-      item.style.setProperty("--mag", (1 + 0.2 * Math.max(0, 1 - distance / 120)).toFixed(3));
+      const distance = Math.abs(event.clientY - (box.top + box.height / 2));
+      item.style.setProperty("--mag", (1 + 0.16 * Math.max(0, 1 - distance / 110)).toFixed(3));
     }
   };
   const settle = () => {
@@ -98,8 +101,8 @@ export function NavDock({ tabs, active, onSelect, splitAt = -1 }) {
   };
   return (
     <nav className="obsDock" aria-label="工作区">
-      <div className="obsDockList" role="tablist" aria-orientation="horizontal" ref={listRef} onPointerMove={swell} onPointerLeave={settle}>
-        {lens ? <span className="obsDockLens" aria-hidden="true" style={{ transform: `translateX(${lens.x}px)`, width: `${lens.w}px` }} /> : null}
+      <div className="obsDockList" role="tablist" aria-orientation="vertical" ref={listRef} onPointerMove={swell} onPointerLeave={settle}>
+        {lens ? <span className="obsDockLens" aria-hidden="true" style={{ transform: `translateY(${lens.y}px)`, height: `${lens.h}px` }} /> : null}
         {tabs.map((tab, index) => (
           <span key={tab.id} className="obsDockSlot">
             {index === splitAt ? <span className="obsDockSplit" aria-hidden="true" /> : null}
@@ -119,6 +122,7 @@ export function NavDock({ tabs, active, onSelect, splitAt = -1 }) {
           </span>
         ))}
       </div>
+      <span className="obsDockMusicSlot" aria-hidden="true" />
     </nav>
   );
 }

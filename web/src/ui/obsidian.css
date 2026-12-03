@@ -20,15 +20,28 @@
 /* A bounded column, as before: the top bar, then the canvas takes the rest
    and each module sizes itself inside it (windowed lists, the chat composer
    and video stages need a definite height). The command center is the one
-   page that scrolls as a whole. The dock floats in the canvas's foot. */
+   page that scrolls as a whole. The dock runs down the left of the canvas,
+   level with the module slab, so the slab keeps the full height. */
+
+/* Shell geometry, on :root because the jukebox (portaled to <body>) lines up
+   with the dock too. The slab is centred and at most --obs-stage-max wide;
+   the dock hugs its left edge, so on very wide screens both move inwards. */
+:root {
+  --obs-edge: 28px; --obs-bar-h: 70px; --obs-foot: 20px; --obs-stage-max: 1600px;
+  --obs-dock-w: 86px; --obs-dock-gap: 16px; --obs-record: 56px;
+  --obs-dock-x: calc(var(--obs-edge) + max(0px, (100vw - 2 * var(--obs-edge) - var(--obs-dock-w) - var(--obs-dock-gap) - var(--obs-stage-max)) / 2));
+}
 .obsApp { position: relative; z-index: 1; display: flex; flex-direction: column; height: 100vh; height: 100dvh; min-height: 0; padding: 0; overflow: hidden; background: transparent; }
 .obsApp .appShell.obsShell { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; padding: 0; overflow: hidden; background: transparent; border: 0; border-radius: 0; box-shadow: none; }
 
 .obsTopbar {
-  position: relative; z-index: 40; flex: 0 0 auto;
+  position: relative; z-index: 40; flex: 0 0 auto; box-sizing: border-box; height: var(--obs-bar-h);
   display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 16px;
   padding: 14px 28px 10px;
 }
+/* Narrow windows: the actions are wider than a third of the bar, so the capsule
+   takes the room left between the wordmark and the actions instead of the exact centre. */
+@media (max-width: 1000px) { .obsTopbar { grid-template-columns: auto minmax(0, 1fr) auto; } }
 
 .obsCapsule {
   justify-self: center; display: inline-flex; align-items: center; height: 40px; padding: 0 18px 0 16px;
@@ -73,8 +86,8 @@
 .obsApp .fxTrace::after, .obsApp .fxBeam::after { border-radius: inherit; }
 .obsApp .fxTrace::after { background: conic-gradient(from var(--fx-sweep), transparent 0 64%, var(--prism-c) 76%, var(--prism-m) 88%, var(--brand) 96%, transparent 100%); }
 
-.obsApp .mainCanvas.obsCanvas { position: relative; z-index: 1; display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; min-height: 0; padding: 6px 28px 104px; overflow: hidden; background: transparent; }
-.obsStage { position: relative; display: flex; flex-direction: column; flex: 1 1 auto; width: 100%; max-width: 1600px; min-width: 0; min-height: 0; margin: 0 auto; animation: obsRise .7s var(--ease-out) backwards; }
+.obsApp .mainCanvas.obsCanvas { position: relative; z-index: 1; display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; min-height: 0; padding: 6px var(--obs-edge) var(--obs-foot) calc(var(--obs-edge) + var(--obs-dock-w) + var(--obs-dock-gap)); overflow: hidden; background: transparent; }
+.obsStage { position: relative; display: flex; flex-direction: column; flex: 1 1 auto; width: 100%; max-width: var(--obs-stage-max); min-width: 0; min-height: 0; margin: 0 auto; animation: obsRise .7s var(--ease-out) backwards; }
 .obsApp .mainCanvas.obsCanvas[data-module="overview"] { overflow-x: hidden; overflow-y: auto; padding-bottom: 0; scrollbar-gutter: stable; }
 .obsApp .obsCanvas[data-module="overview"] > .obsStage { flex: 0 0 auto; }
 .obsApp .workspacePage { animation: none; }
@@ -87,47 +100,64 @@
 }
 .obsApp .obsCanvas[data-module="overview"] .obsSweep { bottom: auto; height: min(100%, 100dvh); }
 
-/* Dock */
-.obsDock { position: fixed; left: 50%; bottom: 18px; z-index: 60; translate: -50% 0; max-width: calc(100vw - 32px); }
-.obsDockList {
-  position: relative; display: flex; align-items: center; padding: 6px; border-radius: 26px; overflow-x: auto; scrollbar-width: none;
-  background: linear-gradient(180deg, var(--glass-shine), transparent 55%), var(--glass-strong);
+/* Dock: a glass column from the top of the module slab to its foot. Modules
+   from the top; the jukebox record parks in the slot at the bottom. */
+.obsDock {
+  position: fixed; z-index: 60; left: var(--obs-dock-x); top: calc(var(--obs-bar-h) + 6px); bottom: var(--obs-foot); width: var(--obs-dock-w);
+  display: flex; flex-direction: column; border-radius: 26px;
+  background: linear-gradient(180deg, var(--glass-shine), transparent 30%), var(--glass-strong);
   -webkit-backdrop-filter: blur(28px) saturate(1.7); backdrop-filter: blur(28px) saturate(1.7);
-  border: 1px solid var(--glass-edge); box-shadow: inset 0 1px 0 var(--glass-shine), 0 18px 50px rgba(0, 0, 0, .38);
+  border: 1px solid var(--glass-edge); box-shadow: inset 0 1px 0 var(--glass-shine), 0 18px 50px rgba(0, 0, 0, .32);
+}
+:root[data-theme="light"] .obsDock { box-shadow: inset 0 1px 0 var(--glass-shine), 0 18px 44px rgba(40, 44, 80, .14); }
+.obsDockList {
+  position: relative; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; padding: 6px;
+  overflow-x: hidden; overflow-y: auto; scrollbar-width: none;
 }
 .obsDockList::-webkit-scrollbar { display: none; }
-:root[data-theme="light"] .obsDockList { box-shadow: inset 0 1px 0 var(--glass-shine), 0 18px 44px rgba(40, 44, 80, .16); }
-.obsDockSlot { display: flex; align-items: center; flex: 0 0 auto; }
+.obsDockSlot { display: flex; flex-direction: column; flex: 0 0 auto; }
 .obsDockItem {
-  position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px;
-  min-width: 66px; height: 58px; padding: 6px 10px 7px; border: 0; border-radius: 20px; background: transparent;
+  position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  width: 100%; height: 58px; padding: 6px 2px 7px; border: 0; border-radius: 20px; background: transparent;
   color: var(--text-soft); cursor: pointer;
 }
 .obsDockItem:hover { color: var(--text); }
 .obsDockIcon {
-  display: grid; place-items: center; width: 26px; height: 26px; transform-origin: 50% 100%;
-  scale: var(--mag, 1); translate: 0 calc((var(--mag, 1) - 1) * -14px);
-  transition: scale .24s var(--ease-out), translate .24s var(--ease-out), color .2s ease, filter .3s ease;
+  display: grid; place-items: center; width: 26px; height: 26px; scale: var(--mag, 1);
+  transition: scale .24s var(--ease-out), color .2s ease, filter .3s ease;
 }
 .obsDockIcon svg { width: 22px; height: 22px; }
-.obsDockLabel { font-size: 11.5px; font-weight: 550; letter-spacing: .02em; white-space: nowrap; }
+.obsDockLabel { max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: 11.5px; font-weight: 550; letter-spacing: .02em; white-space: nowrap; }
 .obsDockItem.active { color: var(--text); }
 .obsDockItem.active .obsDockIcon { color: var(--brand); filter: drop-shadow(0 0 8px var(--amber-glow)); }
+/* Lit from the slab side. */
 .obsDockLens {
-  position: absolute; top: 6px; bottom: 6px; left: 0; border-radius: 20px; pointer-events: none;
-  background: radial-gradient(120% 90% at 50% 115%, color-mix(in srgb, var(--accent-solid) 38%, transparent), transparent 62%), var(--glass-hover);
+  position: absolute; top: 0; left: 6px; right: 6px; border-radius: 20px; pointer-events: none;
+  background: radial-gradient(90% 120% at 115% 50%, color-mix(in srgb, var(--accent-solid) 34%, transparent), transparent 62%), var(--glass-hover);
   border: 1px solid var(--glass-edge-strong); box-shadow: inset 0 1px 0 var(--glass-shine), 0 6px 16px rgba(0, 0, 0, .2);
-  transition: transform .55s var(--ease-spring), width .55s var(--ease-spring);
+  transition: transform .55s var(--ease-spring), height .55s var(--ease-spring);
 }
-.obsDockSplit { width: 1px; height: 34px; margin: 0 6px; background: var(--stroke-strong); }
+.obsDockSplit { width: 34px; height: 1px; margin: 6px auto; background: var(--stroke-strong); }
 .obsDockBadge {
-  position: absolute; top: 3px; right: 9px; display: grid; place-items: center; min-width: 17px; height: 17px; padding: 0 5px;
+  position: absolute; top: 3px; right: 8px; display: grid; place-items: center; min-width: 17px; height: 17px; padding: 0 5px;
   border-radius: 999px; background: var(--accent-solid); color: var(--on-accent); font-size: 10.5px; font-weight: 700;
   box-shadow: 0 0 10px var(--amber-glow);
 }
-@media (max-width: 1180px) {
-  .obsDockItem { min-width: 58px; padding: 6px 7px 7px; }
+/* The jukebox record (section 5) is centred over this slot: 10px above and below it. */
+.obsDockMusicSlot { flex: 0 0 auto; height: calc(var(--obs-record) + 20px); margin: 0 12px; border-top: 1px solid var(--stroke); }
+/* Shorter windows: tighter rows, so ten modules and the record still fit;
+   below that the module list scrolls inside the dock. */
+@media (max-height: 800px) {
+  .obsDockItem { height: 48px; gap: 2px; padding: 4px 2px 5px; }
+  .obsDockIcon { width: 24px; height: 24px; }
   .obsDockLabel { font-size: 11px; }
+}
+@media (max-height: 700px) {
+  :root { --obs-record: 48px; }
+  .obsDockItem { height: 44px; gap: 1px; padding: 3px 2px 4px; }
+  .obsDockIcon { width: 22px; height: 22px; }
+  .obsDockIcon svg { width: 20px; height: 20px; }
+  .obsDockLabel { font-size: 10.5px; }
 }
 
 /* Filing numbers: at the foot of the command center (and on the sign-in page). */
@@ -312,7 +342,7 @@ body:has(.overlay) .musicShell { z-index: 0; }
 .obsDot.online { background: var(--success); box-shadow: 0 0 10px color-mix(in srgb, var(--success) 70%, transparent); }
 .obsDot.disabled { background: var(--warning); }
 .obsEmptyLine { margin: 8px 0 0; font-size: 14px; color: var(--text-soft); }
-.obsHomeLegal { padding: 18px 0 112px; }
+.obsHomeLegal { padding: 18px 0 28px; }
 
 /* Jukebox board on the command center */
 .obsApp .tacMusicBoard { grid-column: auto; animation: none; }
@@ -805,41 +835,31 @@ body:has(.overlay) .musicShell { z-index: 0; }
 .fxTonightPanel h2 { font: 650 26px/1.2 var(--font-sans); }
 
 /* ---------- 5. Jukebox dock (portaled to <body>) ---------- */
-/* Same baseline as the navigation dock. Wide screens: a glass pill at the
-   bottom right. Narrower: a record that spins while music plays; a click
-   opens the deck. */
+/* On desktop the jukebox is a record that spins while music plays, with the
+   progress as a ring. It sits in the slot at the foot of the navigation dock
+   (section 1); a click opens the deck beside the dock. */
 @media (min-width: 761px) {
-  :root .musicShell { right: 24px; bottom: 18px; }
+  :root .musicShell { left: calc(var(--obs-dock-x) + (var(--obs-dock-w) - var(--obs-record)) / 2); right: auto; bottom: calc(var(--obs-foot) + 11px); z-index: 61; }
   :root .musicDock {
-    grid-template-columns: 44px minmax(0, 1fr) auto auto; width: 400px; height: 64px; padding: 0 10px; gap: 10px;
-    border: 1px solid var(--glass-edge); border-radius: 999px; clip-path: none;
-    background: linear-gradient(180deg, var(--glass-shine), transparent 55%), var(--glass-strong);
-    -webkit-backdrop-filter: blur(28px) saturate(1.7); backdrop-filter: blur(28px) saturate(1.7);
-    box-shadow: inset 0 1px 0 var(--glass-shine), 0 18px 50px rgba(0, 0, 0, .38);
+    grid-template-columns: var(--obs-record); width: var(--obs-record); height: var(--obs-record); padding: 0; gap: 0;
+    border: 1px solid var(--glass-edge); border-radius: 50%; clip-path: none;
+    background: var(--glass-strong); box-shadow: 0 10px 26px rgba(0, 0, 0, .34);
   }
-  :root .musicDock .musicDockEq { display: none; }
-  :root .musicDockCover { width: 44px; height: 44px; border-radius: 50%; border-color: var(--glass-edge-strong); }
+  :root .musicDock > :not(.musicDockCover):not(.musicDockOpen):not(.musicDockProgress) { display: none; }
+  :root .musicDockCover { width: calc(var(--obs-record) - 2px); height: calc(var(--obs-record) - 2px); border: 0; border-radius: 50%; font-size: 20px; }
   :root .musicDock.playing .musicDockCover { animation: obsSpin 9s linear infinite; }
-  :root .musicDockProgress { left: 24px; right: 24px; top: auto; bottom: -1px; height: 2px; border-radius: 2px; background: var(--prism); -webkit-mask: linear-gradient(90deg, #000 var(--music-progress, 0%), transparent var(--music-progress, 0%)); mask: linear-gradient(90deg, #000 var(--music-progress, 0%), transparent var(--music-progress, 0%)); }
-  :root .musicDockTitle { font: 600 14px/1.2 var(--font-sans); }
-  :root .musicDockButton { min-width: 36px; height: 36px; border: 0; border-radius: 999px; background-color: transparent; }
-  :root .musicDockButton:hover:not(:disabled) { background-color: var(--glass-hover); }
-  :root .musicDockOpen { height: 38px; padding: 0 8px 0 14px; border-radius: 999px; clip-path: none; background: var(--accent-solid); color: var(--on-accent); font: 650 13px var(--font-sans); letter-spacing: .02em; }
-  :root .musicDockCount { min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px; background: rgba(26, 18, 6, .85); color: var(--accent-solid); font: 700 11px/22px var(--font-sans); }
+  :root .musicDockOpen { position: absolute; inset: 0; z-index: 2; padding: 0; border-radius: 50%; opacity: 0; }
+  :root .musicDockOpen:focus-visible { opacity: 1; background: transparent; outline: 2px solid var(--brand); outline-offset: 3px; }
+  :root .musicDockOpen:focus-visible > * { visibility: hidden; }
+  :root .musicDockProgress { inset: -4px; height: auto; border-radius: 50%; background: conic-gradient(var(--brand) var(--music-progress, 0%), transparent 0); -webkit-mask: radial-gradient(closest-side, transparent calc(100% - 3px), #000 calc(100% - 2px)); mask: radial-gradient(closest-side, transparent calc(100% - 3px), #000 calc(100% - 2px)); }
   :root .musicDeck {
-    bottom: 80px; overflow: hidden; border: 1px solid var(--glass-edge); border-radius: 26px; clip-path: none;
+    overflow: hidden; border: 1px solid var(--glass-edge); border-radius: 26px; clip-path: none;
     background: linear-gradient(180deg, var(--glass-shine), transparent 30%), var(--glass-strong);
     -webkit-backdrop-filter: blur(30px) saturate(1.7); backdrop-filter: blur(30px) saturate(1.7);
     box-shadow: inset 0 1px 0 var(--glass-shine), 0 30px 80px rgba(0, 0, 0, .45);
   }
-  :root .musicShell.deckBelow .musicDeck { top: 80px; }
-}
-@media (min-width: 761px) and (max-width: 1599px) {
-  :root .musicDock { grid-template-columns: 64px; width: 64px; height: 64px; padding: 0; gap: 0; border-radius: 50%; }
-  :root .musicDock > :not(.musicDockCover):not(.musicDockOpen):not(.musicDockProgress) { display: none; }
-  :root .musicDockCover { width: 64px; height: 64px; border: 0; font-size: 22px; }
-  :root .musicDockOpen { position: absolute; inset: 0; z-index: 2; padding: 0; opacity: 0; }
-  :root .musicDockProgress { inset: -4px; height: auto; border-radius: 50%; background: conic-gradient(var(--brand) var(--music-progress, 0%), transparent 0); -webkit-mask: radial-gradient(closest-side, transparent calc(100% - 3px), #000 calc(100% - 2px)); mask: radial-gradient(closest-side, transparent calc(100% - 3px), #000 calc(100% - 2px)); }
+  /* The deck opens to the right of the dock, level with its foot. */
+  :root .musicShell .musicDeck { left: calc(100% + (var(--obs-dock-w) - var(--obs-record)) / 2 + var(--obs-dock-gap)); right: auto; top: auto; bottom: -11px; height: min(640px, calc(100dvh - var(--obs-bar-h) - var(--obs-foot) - 6px)); }
 }
 
 /* Deck internals (all widths): the module vocabulary — capsule tabs, round
@@ -852,6 +872,19 @@ body:has(.overlay) .musicShell { z-index: 0; }
 :root .musicDeckNow { margin: 0 16px; padding: 12px 16px 12px 12px; border: 1px solid var(--glass-edge); border-radius: 20px; background: var(--surface-strong); }
 :root .musicDeckNowCover { overflow: hidden; border-radius: 50%; }
 :root .musicDeckSeek, :root .musicDeckVolume { font: 11.5px var(--font-sans); letter-spacing: 0; color: var(--text-faint); }
+/* Play and skip sit above the volume: on desktop the record has no buttons of its own. */
+:root .musicDeckNow { grid-template-columns: 56px minmax(0, 1fr) auto; }
+.musicDeckNowSide { display: flex; flex-direction: column; align-items: stretch; gap: 8px; min-width: 76px; }
+.musicDeckNowControls { display: flex; justify-content: center; gap: 6px; }
+:root .musicDeckPlay { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%; background: var(--accent-solid); color: var(--on-accent); cursor: pointer; box-shadow: 0 0 14px var(--amber-glow); }
+:root .musicDeckPlay:disabled { opacity: .45; cursor: default; box-shadow: none; }
+:root .musicDeckPlay svg { width: 18px; height: 18px; }
+:root .musicDeckNowControls .musicDeckIconButton { width: 34px; min-width: 34px; height: 34px; padding: 0; }
+:root .musicDeckNowControls .musicDeckIconButton.vote { width: auto; padding: 0 10px; border-radius: 999px; font: 600 12px var(--font-sans); white-space: nowrap; }
+@media (max-width: 760px) {
+  :root .musicDeckNowSide { grid-column: 1 / -1; flex-direction: row; align-items: center; }
+  :root .musicDeckNowSide .musicDeckVolume { flex: 1 1 auto; }
+}
 :root .musicDeckTabs { gap: 2px; margin: 14px 16px 0; padding: 4px; border: 1px solid var(--glass-edge); border-radius: 999px; background: var(--glass-soft); }
 :root .musicDeckTab { height: 32px; border: 0; border-radius: 999px; font: 600 13px var(--font-sans); }
 :root .musicDeckTab:hover:not(.active) { background: var(--glass-hover); color: var(--text); }
@@ -1131,4 +1164,7 @@ body:has(.overlay) .musicShell { z-index: 0; }
   .obsQueueState::before, .obsApp .fxChannel.online .fxLamp i, .obsApp .tvLiveBadge::before,
   .obsStage, .obsSweep::before, .obsApp .toastItem, .obsCapsule.live .obsCapsuleDot, .obsApp .tacMusicBoard.playing .tacMusicNow img, :root .musicDock.playing .musicDockCover { animation: none; }
   .obsDockLens, .obsDockIcon { transition: none; }
+  /* fx.css swaps the moving edge light for a still 1px border; the prism gradients
+     above outrank its reset and, unmasked, would fill the whole row. */
+  .obsApp .fxTrace::after, .obsApp .fxBeam::after { background: none; }
 }
