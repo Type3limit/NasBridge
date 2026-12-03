@@ -61,10 +61,24 @@ export default function ShaderCanvas({ fragment, className = "", maxDpr = 1.5, f
       return locations.get(name);
     };
     let raf = 0;
+    let timer = 0;
     let alive = true;
     let onScreen = true;
-    // fps > 0 caps the frame rate (ambient backgrounds do not need 60).
+    // fps > 0 caps the frame rate (ambient backgrounds do not need 60). The
+    // next frame is asked for only when it is due: every requested frame runs
+    // the page's whole frame update, drawn or not.
     const minGap = fps > 0 ? 1000 / fps : 0;
+    const next = wait => {
+      if (!onScreen || document.hidden) return;
+      if (wait > 6) {
+        timer = setTimeout(() => {
+          timer = 0;
+          if (alive && !raf) raf = requestAnimationFrame(draw);
+        }, wait - 6);
+      } else {
+        raf = requestAnimationFrame(draw);
+      }
+    };
     let lastDraw = -Infinity;
     const started = performance.now();
     const ctx = { gl, canvas, uniform, width: 1, height: 1, dpr: 1, requestDraw: () => kick() };
@@ -81,7 +95,7 @@ export default function ShaderCanvas({ fragment, className = "", maxDpr = 1.5, f
       raf = 0;
       if (!alive) return;
       if (minGap && now - lastDraw < minGap - 2) {
-        if (onScreen && !document.hidden) raf = requestAnimationFrame(draw);
+        next(minGap - (now - lastDraw));
         return;
       }
       lastDraw = now;
@@ -91,10 +105,10 @@ export default function ShaderCanvas({ fragment, className = "", maxDpr = 1.5, f
       gl.uniform1f(uniform("uTime"), seconds);
       handlers.current.frame?.(ctx, seconds);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
-      if (onScreen && !document.hidden) raf = requestAnimationFrame(draw);
+      next(minGap);
     };
     function kick() {
-      if (alive && !raf) raf = requestAnimationFrame(draw);
+      if (alive && !raf && !timer) raf = requestAnimationFrame(draw);
     }
     const cleanupSetup = handlers.current.setup?.(ctx);
     const resizeObserver = new ResizeObserver(() => {
@@ -115,6 +129,7 @@ export default function ShaderCanvas({ fragment, className = "", maxDpr = 1.5, f
       event.preventDefault();
       alive = false;
       cancelAnimationFrame(raf);
+      clearTimeout(timer);
       handlers.current.onFail?.();
     };
     canvas.addEventListener("webglcontextlost", onLost);
@@ -123,6 +138,7 @@ export default function ShaderCanvas({ fragment, className = "", maxDpr = 1.5, f
     return () => {
       alive = false;
       cancelAnimationFrame(raf);
+      clearTimeout(timer);
       resizeObserver.disconnect();
       intersection.disconnect();
       document.removeEventListener("visibilitychange", onVisibility);
