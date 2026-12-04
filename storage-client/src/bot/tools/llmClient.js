@@ -505,6 +505,35 @@ export function getDefaultMultimodalModelName() {
   return modelId ? encodeModelRef(provider, modelId) : "";
 }
 
+/**
+ * Resolves provider endpoint, API key, headers, and context limit for external SDK harnesses.
+ */
+export function getProviderConnectionConfig(modelRef = "", mode = "text") {
+  const resolved = resolveProviderAndModel(String(modelRef || "").trim(), mode);
+  const provider = String(resolved.provider || getConfiguredProvider() || "openai").trim();
+  const modelId = String(resolved.modelId || getModel(mode, provider) || "").trim();
+  const rawBaseUrl = getBaseUrl(provider);
+  if (!rawBaseUrl) {
+    throw new Error("COPILOT_API_BASE_URL, XUNFEI_BASE_URL, XFYUN_BASE_URL, ARK_BASE_URL, or OPENAI_BASE_URL is required for AI bot");
+  }
+  const baseUrl = rawBaseUrl.replace(/\/chat\/completions$/i, "").replace(/\/+$/, "");
+  const apiKey = getApiKey(provider);
+  if (!apiKey) {
+    throw new Error("COPILOT_API_KEY, COPILOT_AUTH_TOKEN, XUNFEI_API_KEY, XFYUN_API_KEY, ARK_API_KEY, or OPENAI_API_KEY is required for AI bot");
+  }
+  const normalizedRef = modelId ? encodeModelRef(provider, modelId) : "";
+  const extraHeaders = provider === "xunfei" ? { "X-Api-Key": apiKey } : undefined;
+  return {
+    provider,
+    modelId,
+    modelRef: normalizedRef,
+    baseUrl,
+    apiKey,
+    extraHeaders,
+    contextLimit: getModelContextLimit(normalizedRef || modelId)
+  };
+}
+
 function getEndpointUrl(provider = "") {
   const baseUrl = getBaseUrl(provider);
   if (!baseUrl) {

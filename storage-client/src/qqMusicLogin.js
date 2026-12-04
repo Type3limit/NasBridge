@@ -90,6 +90,27 @@ function maskUin(uin = "") {
   return text.length > 4 ? `${text.slice(0, 2)}****${text.slice(-2)}` : text;
 }
 
+/**
+ * Extracts numeric musicid without IEEE-754 double precision loss for 19-digit WeChat UINs.
+ */
+function extractMusicId(rawText = "", data = {}, fallbackUin = "") {
+  const strMusicId = String(data?.str_musicid || "").trim();
+  if (strMusicId && !/^0+$/.test(strMusicId)) {
+    return strMusicId;
+  }
+  for (const pattern of [/"str_musicid"\s*:\s*"(\d+)"/, /"musicid"\s*:\s*(\d+)/]) {
+    const match = String(rawText || "").match(pattern);
+    if (match?.[1] && !/^0+$/.test(match[1])) {
+      return match[1];
+    }
+  }
+  const numericMusicId = String(data?.musicid || "").trim();
+  if (numericMusicId && !/^0+$/.test(numericMusicId)) {
+    return numericMusicId;
+  }
+  return String(fallbackUin || "").replace(/^o0*/i, "").trim();
+}
+
 export function createQqMusicLogin({ envFile, fetchImpl = fetch, now = () => Date.now(), logger = () => {} } = {}) {
   let session = null;
 
@@ -155,10 +176,16 @@ export function createQqMusicLogin({ envFile, fetchImpl = fetch, now = () => Dat
       }),
       headers: { "Content-Type": "application/json", Referer: "https://y.qq.com/" }
     });
-    const payload = await loginResponse.json().catch(() => ({}));
+    const rawText = await loginResponse.text().catch(() => "");
+    let payload = {};
+    try {
+      payload = rawText ? JSON.parse(rawText) : {};
+    } catch {
+      payload = {};
+    }
     const data = payload?.req?.data || {};
     const musicKey = String(data.musickey || cookies.qqmusic_key || cookies.qm_keyst || "");
-    const musicId = String(data.musicid || "").trim() || String(cookies.uin || "").replace(/^o0*/, "");
+    const musicId = extractMusicId(rawText, data, cookies.uin);
     if (!musicKey || !musicId) {
       throw new Error(`QQ 音乐登录失败（code=${payload?.req?.code ?? "?"}）`);
     }
@@ -186,14 +213,20 @@ export function createQqMusicLogin({ envFile, fetchImpl = fetch, now = () => Dat
       }),
       headers: { "Content-Type": "application/json", Referer: "https://y.qq.com/" }
     });
-    const payload = await response.json().catch(() => ({}));
+    const rawText = await response.text().catch(() => "");
+    let payload = {};
+    try {
+      payload = rawText ? JSON.parse(rawText) : {};
+    } catch {
+      payload = {};
+    }
     const data = payload?.req?.data || {};
     const musicKey = String(data.musickey || "");
-    const musicId = String(data.musicid || "").trim();
+    const musicId = extractMusicId(rawText, data);
     if (!musicKey || !musicId) {
       throw new Error(`微信登录 QQ 音乐失败（code=${payload?.req?.code ?? "?"}）`);
     }
-    return saveCookie(`uin=${musicId}; wxuin=o${musicId}; qqmusic_key=${musicKey}; qm_keyst=${musicKey}; tmeLoginType=1`, musicId, data, "wechat");
+    return saveCookie(`uin=${musicId}; wxuin=${musicId}; qqmusic_key=${musicKey}; qm_keyst=${musicKey}; tmeLoginType=1`, musicId, data, "wechat");
   }
 
   // WeChat answers a long poll (about 25 s) only when the state changes, so it runs

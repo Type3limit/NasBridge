@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"path"
+	"path/filepath"
 	"strconv"
 	"strings"
 
@@ -78,8 +79,21 @@ var providerCookieKeySet = map[string]bool{
 }
 var providerCookieFingerprint string
 
+func resolveDotEnvPath() string {
+	if info, err := os.Stat(".env"); err == nil && !info.IsDir() {
+		return ".env"
+	}
+	if exePath, err := os.Executable(); err == nil {
+		candidate := filepath.Join(filepath.Dir(exePath), ".env")
+		if info, statErr := os.Stat(candidate); statErr == nil && !info.IsDir() {
+			return candidate
+		}
+	}
+	return ".env"
+}
+
 func main() {
-	loadDotEnvFile(".env")
+	loadDotEnvFile(resolveDotEnvPath())
 	initProviders()
 
 	addr := strings.TrimSpace(os.Getenv("MUSIC_LIB_BRIDGE_ADDR"))
@@ -116,7 +130,7 @@ func initProviders() {
 }
 
 func refreshProvidersFromDotEnv() {
-	loadDotEnvFileWithOptions(".env", true, providerCookieKeySet)
+	loadDotEnvFileWithOptions(resolveDotEnvPath(), true, providerCookieKeySet)
 	nextFingerprint := buildProviderCookieFingerprint()
 	if nextFingerprint == providerCookieFingerprint {
 		return

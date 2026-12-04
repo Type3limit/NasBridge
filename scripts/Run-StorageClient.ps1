@@ -29,7 +29,8 @@ $env:npm_config_cache = Join-Path $RepoRoot ".local\npm-cache"
 $env:PLAYWRIGHT_BROWSERS_PATH = $PlaywrightBrowsers
 $env:MUSIC_LIB_BRIDGE_URL = "http://127.0.0.1:46231"
 $env:MUSIC_LIB_BRIDGE_WORKDIR = Join-Path $RepoRoot "music-lib-bridge"
-$env:MUSIC_LIB_BRIDGE_AUTO_START = "0"
+$env:MUSIC_LIB_BRIDGE_BIN = Join-Path $RepoRoot "music-lib-bridge\music-lib-bridge.exe"
+$env:MUSIC_LIB_BRIDGE_AUTO_START = "1"
 $env:MUSIC_PLAYER_DEFAULT_SOURCE = "qq"
 $env:MUSIC_PLAYER_FORCE_DEFAULT_SOURCE = "1"
 

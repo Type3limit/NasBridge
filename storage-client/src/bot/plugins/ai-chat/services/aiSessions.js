@@ -121,6 +121,7 @@ export async function deleteAiSession(appDataRoot = "", sessionId = 0) {
   await writeAiSessionIndex(appDataRoot, { nextId: index.nextId, sessions });
   try {
     await fs.promises.rm(getAiSessionHistoryPath(appDataRoot, targetId), { force: true });
+    await fs.promises.rm(path.join(getAiSessionRoot(appDataRoot), "pi", `${targetId}.jsonl`), { force: true });
   } catch {
   }
   return existing;

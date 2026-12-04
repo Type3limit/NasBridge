@@ -75,6 +75,35 @@ test('WeChat flow: long poll in the background, then the cookie is saved as a We
   let state;
   for (let i = 0; i < 50 && (state = await login.poll()).status !== 'success'; i++) await new Promise(r => setTimeout(r, 5));
   assert.equal(state.status, 'success');
-  assert.match(fs.readFileSync(file, 'utf8'), /^QQ_COOKIE=uin=987654321; wxuin=o987654321; qqmusic_key=W_X_KEY; qm_keyst=W_X_KEY; tmeLoginType=1$/m);
+  assert.match(fs.readFileSync(file, 'utf8'), /^QQ_COOKIE=uin=987654321; wxuin=987654321; qqmusic_key=W_X_KEY; qm_keyst=W_X_KEY; tmeLoginType=1$/m);
   assert.match(fs.readFileSync(file, 'utf8'), /^QQ_COOKIE_PROVIDER=wechat$/m);
+});
+
+test('WeChat flow preserves 19-digit musicid without IEEE-754 rounding', async () => {
+  const longId = '1152921504606847123';
+  for (const [label, responseBody, key] of [
+    ['with str_musicid', `{"req":{"code":0,"data":{"musicid":${longId},"str_musicid":"${longId}","musickey":"W_X_LONGKEY"}}}`, 'W_X_LONGKEY'],
+    ['numeric musicid only', `{"req":{"code":0,"data":{"musicid":${longId},"str_musicid":"","musickey":"W_X_LONGKEY2"}}}`, 'W_X_LONGKEY2']
+  ]) {
+    const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'qq-env-')), '.env');
+    const polls = ["window.wx_errcode=405;window.wx_code='WXCODE';"];
+    const fetchImpl = async (url) => {
+      if (url.includes('/connect/qrconnect')) return reply({ body: '<img src="/connect/qrcode/UUID_LONG" />' });
+      if (url.includes('/connect/qrcode/UUID_LONG')) return reply({ body: 'JPEG' });
+      if (url.includes('lp.open.weixin.qq.com')) return reply({ body: polls.shift() || "window.wx_errcode=408;window.wx_code='';" });
+      if (url.includes('/musicu.fcg')) return reply({ body: responseBody });
+      throw new Error('unexpected ' + url);
+    };
+    const login = createQqMusicLogin({ envFile: file, fetchImpl });
+    await login.start('wechat');
+    let state;
+    for (let i = 0; i < 50 && (state = await login.poll()).status !== 'success'; i++) await new Promise(r => setTimeout(r, 5));
+    assert.equal(state.status, 'success', label);
+    assert.equal(state.account, '11****23', label);
+    assert.match(
+      fs.readFileSync(file, 'utf8'),
+      new RegExp(`^QQ_COOKIE=uin=${longId}; wxuin=${longId}; qqmusic_key=${key}; qm_keyst=${key}; tmeLoginType=1$`, 'm'),
+      label
+    );
+  }
 });

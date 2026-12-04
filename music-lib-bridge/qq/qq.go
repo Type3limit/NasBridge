@@ -51,6 +51,87 @@ func Parse(link string) (*model.Song, error)       { return defaultQQ.Parse(link
 // GetRecommendedPlaylists 获取推荐歌单
 func GetRecommendedPlaylists() ([]model.Playlist, error) { return defaultQQ.GetRecommendedPlaylists() }
 
+func parseCookiePairs(cookie string) map[string]string {
+	pairs := make(map[string]string)
+	for _, part := range strings.Split(cookie, ";") {
+		key, value, ok := strings.Cut(part, "=")
+		if !ok {
+			continue
+		}
+		k := strings.TrimSpace(key)
+		v := strings.TrimSpace(value)
+		if k != "" && v != "" {
+			pairs[k] = v
+		}
+	}
+	return pairs
+}
+
+func normalizeUinValue(raw string) string {
+	v := strings.TrimSpace(raw)
+	if len(v) > 0 && (v[0] == 'o' || v[0] == 'O') {
+		v = v[1:]
+	}
+	return strings.TrimLeft(v, "0")
+}
+
+// parseCookieAuth extracts the normalized UIN, authst key, and tmeLoginType from a QQ/WeChat cookie string.
+func parseCookieAuth(cookie string) (uin string, authst string, tmeLoginType int) {
+	pairs := parseCookiePairs(cookie)
+	for _, key := range []string{"uin", "wxuin", "p_uin"} {
+		if normalized := normalizeUinValue(pairs[key]); normalized != "" {
+			uin = normalized
+			break
+		}
+	}
+	for _, key := range []string{"qqmusic_key", "qm_keyst", "musickey"} {
+		if val := strings.TrimSpace(pairs[key]); val != "" {
+			authst = val
+			break
+		}
+	}
+	if rawType := strings.TrimSpace(pairs["tmeLoginType"]); rawType != "" {
+		if parsed, err := strconv.Atoi(rawType); err == nil && parsed > 0 {
+			return uin, authst, parsed
+		}
+	}
+	if strings.HasPrefix(authst, "W_X_") || normalizeUinValue(pairs["wxuin"]) != "" {
+		return uin, authst, 1
+	}
+	if strings.HasPrefix(authst, "Q_H_L_") {
+		return uin, authst, 2
+	}
+	return uin, authst, 0
+}
+
+// buildMusicuComm builds the musicu.fcg comm envelope and string param UIN from a cookie header.
+func buildMusicuComm(cookie string) (map[string]interface{}, string) {
+	uin, authst, tmeLoginType := parseCookieAuth(cookie)
+	comm := map[string]interface{}{
+		"cv":          4747474,
+		"ct":          24,
+		"format":      "json",
+		"inCharset":   "utf-8",
+		"outCharset":  "utf-8",
+		"notice":      0,
+		"platform":    "yqq.json",
+		"needNewCode": 1,
+		"uin":         0,
+	}
+	paramUin := "0"
+	if uin != "" {
+		comm["uin"] = uin
+		paramUin = uin
+	}
+	if authst != "" {
+		comm["authst"] = authst
+	}
+	if tmeLoginType > 0 {
+		comm["tmeLoginType"] = tmeLoginType
+	}
+	return comm, paramUin
+}
+
 func (q *QQ) IsVipAccount() (bool, error) {
 	if q.isVipCache != nil {
 		return *q.isVipCache, nil
@@ -66,24 +147,15 @@ func (q *QQ) IsVipAccount() (bool, error) {
 	r := rand.New(rand.NewSource(time.Now().UnixNano()))
 	guid := fmt.Sprintf("%d", r.Int63n(9000000000)+1000000000)
 
-	// 探针: 周杰伦 - 晴天 (VIP 专享歌曲)
-	songMID := "004YZbkL2MNHoY"
+	// 探针: 周杰伦 - 晴天 (VIP 专享歌曲, pay_play=1)
+	songMID := "0039MnYb0qxYhV"
 	// ⚠️ 修改点：将 F000 (FLAC) 修改为 M500 (128kbps MP3)
 	// 普通绿钻可能没有 FLAC 权限，但只要是绿钻就必定能获取 VIP 歌曲的 M500 播放链接。
 	filename := fmt.Sprintf("M500%s%s.mp3", songMID, songMID)
+	comm, paramUin := buildMusicuComm(q.cookie)
 
 	reqData := map[string]interface{}{
-		"comm": map[string]interface{}{
-			"cv":          4747474,
-			"ct":          24,
-			"format":      "json",
-			"inCharset":   "utf-8",
-			"outCharset":  "utf-8",
-			"notice":      0,
-			"platform":    "yqq.json",
-			"needNewCode": 1,
-			"uin":         0, // 如果能从 cookie 解析真实 uin 替换这里最好
-		},
+		"comm": comm,
 		"req_1": map[string]interface{}{
 			"module": "music.vkey.GetVkey",
 			"method": "UrlGetVkey",
@@ -91,7 +163,7 @@ func (q *QQ) IsVipAccount() (bool, error) {
 				"guid":      guid, // 使用随机 guid
 				"songmid":   []string{songMID},
 				"songtype":  []int{0},
-				"uin":       "0",
+				"uin":       paramUin,
 				"loginflag": 1,
 				"platform":  "20",
 				"filename":  []string{filename},
@@ -627,18 +699,10 @@ func (q *QQ) GetDownloadURL(s *model.Song) (string, error) {
 		songtypes = append(songtypes, 0)
 	}
 
+	comm, paramUin := buildMusicuComm(q.cookie)
+
 	reqData := map[string]interface{}{
-		"comm": map[string]interface{}{
-			"cv":          4747474,
-			"ct":          24,
-			"format":      "json",
-			"inCharset":   "utf-8",
-			"outCharset":  "utf-8",
-			"notice":      0,
-			"platform":    "yqq.json",
-			"needNewCode": 1,
-			"uin":         0,
-		},
+		"comm": comm,
 		"req_1": map[string]interface{}{
 			"module": "music.vkey.GetVkey",
 			"method": "UrlGetVkey",
@@ -646,7 +710,7 @@ func (q *QQ) GetDownloadURL(s *model.Song) (string, error) {
 				"guid":      guid,
 				"songmid":   songmids,
 				"songtype":  songtypes,
-				"uin":       "0",
+				"uin":       paramUin,
 				"loginflag": 1,
 				"platform":  "20",
 				"filename":  filenames,
