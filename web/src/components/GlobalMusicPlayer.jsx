@@ -261,6 +261,9 @@ export default function GlobalMusicPlayer({ p2p, clients = [], user = null, onTo
   const [cardRendered, setCardRendered] = useState(false);
   const [cardVisible, setCardVisible] = useState(false);
   const [dragging, setDragging] = useState(false);
+  // A record being dragged off the shelf ({ track, over }), and the card it goes to.
+  const [shelfDrag, setShelfDrag] = useState(null);
+  const turntableRef = useRef(null);
 
   const queueItems = Array.isArray(playerState?.queue) ? playerState.queue : [];
   // Who is requesting, liking or withdrawing; the storage node applies the queue rules per person.
@@ -286,6 +289,10 @@ export default function GlobalMusicPlayer({ p2p, clients = [], user = null, onTo
   const localAudioReady = Boolean(audioTrackId && audioTrackId === currentTrackId && audioRef.current);
   const localAudioPlaying = localAudioReady && !audioRef.current.paused;
   const lyricsFollowAudio = localAudioReady && !audioBlocked;
+  // A new song waits at its start for this browser's audio to begin it, but
+  // not when the browser will not start the audio: then the lyrics keep to
+  // the room's position, as before the song changed.
+  const lyricsWaitForAudio = trackWaitingForPlayback && !audioBlocked;
   // The audio reports its time about four times a second. Its clock is
   // stamped when a report arrives, not when a poll re-renders, and runs at
   // most half a second past the last report, so when the audio stalls
@@ -302,12 +309,12 @@ export default function GlobalMusicPlayer({ p2p, clients = [], user = null, onTo
       return localLyricClock;
     }
     return {
-      position: trackWaitingForPlayback ? 0 : transportPosition,
+      position: lyricsWaitForAudio ? 0 : transportPosition,
       at: playerState?.receivedAt ?? performance.now(),
-      playing: Boolean(playerState?.isPlaying) && !trackWaitingForPlayback,
+      playing: Boolean(playerState?.isPlaying) && !lyricsWaitForAudio,
       duration: currentDuration
     };
-  }, [pendingSeek, lyricsFollowAudio, localLyricClock, trackWaitingForPlayback, transportPosition, playerState?.receivedAt, playerState?.isPlaying, currentDuration]);
+  }, [pendingSeek, lyricsFollowAudio, localLyricClock, lyricsWaitForAudio, transportPosition, playerState?.receivedAt, playerState?.isPlaying, currentDuration]);
   const queueCount = queueItems.length;
   const queuedCandidateKeys = useMemo(() => new Set(queueItems.map((item) => `${String(item?.source || "")}:${String(item?.providerTrackId || "")}`)), [queueItems]);
   const cardOpen = !dragging && (cardPinnedOpen || popupOpen);
@@ -350,15 +357,16 @@ export default function GlobalMusicPlayer({ p2p, clients = [], user = null, onTo
     }
   }
 
-  function closePopup(options = {}) {
+  function closePopup() {
     setPopupOpen(false);
-    resetSearchState(options);
+    // The search (its words and results) stays for the next time the deck opens.
+    setSearchError("");
+    setSelectionBusyId("");
   }
 
-  function closeFloatingCard(options = {}) {
-    setPopupOpen(false);
+  function closeFloatingCard() {
     setCardPinnedOpen(false);
-    resetSearchState(options);
+    closePopup();
   }
 
   function updateAudioNotice(message = "") {
@@ -1088,7 +1096,7 @@ export default function GlobalMusicPlayer({ p2p, clients = [], user = null, onTo
         musicActor
       );
       applyIncomingPlayerState(result?.state || null);
-      resetSearchState();
+      // The results stay (this one now marked as queued) for the next request.
       onToast?.(`已加入全局播放队列: ${result?.track?.title || candidate.title || "新曲目"}`, "success");
     } catch (error) {
       const message = error?.message || "入队失败";
@@ -1343,6 +1351,61 @@ export default function GlobalMusicPlayer({ p2p, clients = [], user = null, onTo
     }
   }
 
+  // What a record dropped on the turntable does. An admin may put any song
+  // on now: it is pinned to the front first, so nobody's queued song is
+  // jumped over (a played one is requested again first). Everyone else gets
+  // the most the queue rules allow: a played song requested again, someone
+  // else's waiting song liked.
+  function shelfDropPlan(track) {
+    const index = queueItems.findIndex((item) => item?.id === track?.id);
+    if (index < 0) {
+      return { action: "", hint: "这首已经不在队列里了" };
+    }
+    if (index === currentIndexValue) {
+      return { action: "", hint: "正在放的就是这一张" };
+    }
+    const played = index < currentIndexValue;
+    if (isAdmin) {
+      return { action: played ? "replay" : "jump", hint: `松手立即播放《${track.title}》` };
+    }
+    if (played) {
+      return { action: "requeue", hint: "松手重新点这首，按轮流顺序播放" };
+    }
+    if (track.submittedById && track.submittedById === myId) {
+      return { action: "", hint: "这首是你点的，正在排队；只有管理员能直接插队" };
+    }
+    if (Array.isArray(track.votedBy) && track.votedBy.includes(myId)) {
+      return { action: "", hint: "你已经赞过这首了" };
+    }
+    return { action: "vote", hint: "松手给它点赞，它会早一点播" };
+  }
+
+  async function playFromShelf(track) {
+    const plan = shelfDropPlan(track);
+    if (!plan.action) {
+      onToast?.(plan.hint, "info");
+      return;
+    }
+    const step = (action) => sendControl(action, { trackId: track.id }, { includeCurrentTrackId: false, throwOnError: true, silentError: true });
+    try {
+      if (plan.action === "jump" || plan.action === "replay") {
+        if (plan.action === "replay") {
+          await step("requeue-track");
+        }
+        await step("pin-track");
+        await step("play-track");
+      } else if (plan.action === "requeue") {
+        await step("requeue-track");
+        onToast?.(`已重新点播：${track.title}`, "success");
+      } else {
+        await step("vote-track");
+        onToast?.(`已点赞：${track.title}`, "success");
+      }
+    } catch (error) {
+      onToast?.(error?.message || "换歌失败", "error");
+    }
+  }
+
   function renderTrackCover(track, className) {
     return track?.coverUrl
       ? <img className={className} src={track.coverUrl} alt="" />
@@ -1563,7 +1626,7 @@ export default function GlobalMusicPlayer({ p2p, clients = [], user = null, onTo
               {skipsAtOnce ? <ChevronRightRegular /> : <span>跳过 {skipState?.votes || 0}/{skipState?.needed || 1}</span>}
             </button>
           </div>
-          <button type="button" className={`musicDockOpen${popupOpen ? " active" : ""}`} onClick={() => (popupOpen ? closePopup({ preserveKeyword: true }) : openDeck(upcomingTracks.length ? "shelf" : "search"))}>
+          <button type="button" className={`musicDockOpen${popupOpen ? " active" : ""}`} onClick={() => (popupOpen ? closePopup() : openDeck("shelf"))}>
             <span>点歌台</span>
             <span className="musicDockCount">{upcomingTracks.length}</span>
           </button>
@@ -1576,10 +1639,14 @@ export default function GlobalMusicPlayer({ p2p, clients = [], user = null, onTo
                 <span className="musicDeckTitle">点歌台</span>
                 <span className="musicDeckSource">歌曲来自 QQ 音乐</span>
               </div>
-              <button type="button" className="musicDeckClose" onClick={() => closePopup({ preserveKeyword: true })} aria-label="关闭点歌台">×</button>
+              <button type="button" className="musicDeckClose" onClick={() => closePopup()} aria-label="关闭点歌台">×</button>
             </header>
-            <section className="musicDeckNow">
-              {renderTrackCover(currentTrack, "musicDeckNowCover")}
+            <section ref={turntableRef} className={`musicDeckNow${shelfDrag ? " dropArmed" : ""}${shelfDrag?.over ? " dropOver" : ""}`}>
+              <div className={`musicTurntable${playerState?.isPlaying ? " playing" : ""}`} aria-hidden="true">
+                <span className="musicTurntableSlot" key={currentTrackId || "empty"}>
+                  <span className="musicTurntableDisc">{currentTrack?.coverUrl ? <img src={currentTrack.coverUrl} alt="" draggable="false" /> : null}</span>
+                </span>
+              </div>
               <div className="musicDeckNowText">
                 <span className="musicDeckRowTitle">{currentTrack?.title || "等待点歌"}</span>
                 <span className="musicDeckRowMeta">{currentTrack ? `${currentTrack.artist || ""}${currentTrack.submittedBy ? ` · ${currentTrack.submittedBy} 点的` : ""}` : "队列为空"}</span>
@@ -1613,6 +1680,7 @@ export default function GlobalMusicPlayer({ p2p, clients = [], user = null, onTo
                   <input className="globalMusicVolumeRange" type="range" min="0" max="100" step="1" value={volume} onChange={(event) => setVolume(Number(event.target.value || 0))} style={{ "--music-progress": `${volume}%` }} />
                 </label>
               </div>
+              {shelfDrag ? <p className="musicDropHint">{shelfDropPlan(shelfDrag.track).hint}</p> : null}
             </section>
             {nodeOutdated ? <p className="musicDeckError">存储节点「{hostClient?.name || hostClientId}」还在运行旧版本，循环播放、提前和扫码登录需要更新并重启它。</p> : null}
             {audioError ? <p className="musicDeckError">{audioError}</p> : null}
@@ -1623,7 +1691,7 @@ export default function GlobalMusicPlayer({ p2p, clients = [], user = null, onTo
             </nav>
             {deckTab === "search" ? searchPanel : null}
             {deckTab === "queue" ? queuePanel : null}
-            {deckTab === "shelf" ? <CdShelf tracks={queueItems} currentIndex={currentIndexValue} playing={Boolean(playerState?.isPlaying)} /> : null}
+            {deckTab === "shelf" ? <CdShelf tracks={queueItems} currentIndex={currentIndexValue} playing={Boolean(playerState?.isPlaying)} dropTargetRef={turntableRef} onPlay={playFromShelf} onDragChange={setShelfDrag} onSearch={() => setDeckTab("search")} /> : null}
             {deckTab === "account" && isAdmin ? accountPanel : null}
             {deckTab === "lyrics" ? (
               <SyncedLyrics className="musicDeckPane" text={currentTrack?.lyrics} clock={lyricClock} trackKey={currentTrackId} />

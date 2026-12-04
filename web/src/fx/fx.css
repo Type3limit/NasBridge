@@ -274,48 +274,82 @@
   .fxPrismGlow { animation: none; }
 }
 
-/* ---- Picture sphere (SphereGallery: mkozhk7 globe, 6wmr7uw draw) ------- */
-.fxSphere { --fx-yaw: 0deg; --fx-pitch: 0deg; position: relative; display: grid; place-items: center; width: 100%; height: calc(var(--fx-r) * 2 + var(--fx-card) * 1.5); perspective: calc(var(--fx-r) * 4.2); cursor: grab; user-select: none; touch-action: none; }
-.fxSphere.fxDragging { cursor: grabbing; }
-.fxSphereBall { position: relative; width: 0; height: 0; transform-style: preserve-3d; transform: rotateX(var(--fx-pitch)) rotateY(var(--fx-yaw)); }
-.fxSphereCard { position: absolute; left: calc(var(--fx-card) / -2); top: calc(var(--fx-card) * -.7); width: var(--fx-card); height: calc(var(--fx-card) * 1.4); padding: 0; border: 0; background: none; cursor: pointer; backface-visibility: hidden; transform-style: preserve-3d; }
-.fxSphereCard:focus-visible { outline: none; }
-.fxSphereFace { display: block; width: 100%; height: 100%; padding: 3px; border: 1px solid var(--stroke-strong); background: var(--surface); box-shadow: 0 10px 24px rgba(0, 0, 0, .35); transition: transform .35s cubic-bezier(.2, .8, .2, 1), border-color .2s, box-shadow .3s; }
-.fxSphereFace img { display: block; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
-.fxSphereCard:hover .fxSphereFace, .fxSphereCard:focus-visible .fxSphereFace { border-color: var(--brand); transform: translateZ(16px); }
-.fxSphereCard.picked .fxSphereFace { border-color: var(--accent-solid); box-shadow: 0 0 0 3px var(--accent-solid), 0 18px 44px rgba(0, 0, 0, .5); transform: translateZ(46px) scale(1.2); }
-.fxGlobeView { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 8px 0 18px; overflow: hidden; }
-.fxGlobeView .fxSphereCard { height: calc(var(--fx-card) * 1.16); top: calc(var(--fx-card) * -.58); }
-.fxGlobeView .fxSphereFace { padding: 5px 5px 15px; border-color: rgba(0, 0, 0, .25); background: #f1efe8; }
-.fxGlobeHint { margin: 0; font-size: 12px; color: var(--text-faint); }
-/* Videos on the globe: a play sign over the thumbnail. */
-.fxSphereFace { position: relative; }
-.fxSpherePlay { position: absolute; left: 50%; top: 50%; width: 34%; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; background: rgba(10, 11, 16, .55); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .55), 0 4px 14px rgba(0, 0, 0, .35); pointer-events: none; }
-.fxSpherePlay::before { content: ""; position: absolute; inset: 29% 24% 29% 36%; background: #fff; clip-path: polygon(0 0, 100% 50%, 0 100%); }
-.fxGlobeEmpty { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; max-width: 34em; margin: 40px auto; padding: 24px 28px; border: 1px dashed var(--stroke-strong); color: var(--text-soft); line-height: 1.7; }
-.fxGlobeEmpty p { margin: 0; }
-.fxGlobeBack, .fxTonightSecondary { height: 38px; padding: 0 18px; border: 1px solid var(--stroke-strong); background: transparent; color: var(--text); font: 700 14px var(--tac-font-display); cursor: pointer; }
+/* ---- Cover wall (CoverWall: the explorer's 画廊, the 今天看什么 draw) ----
+   The chosen item large over a wash of its own colors; rows of tiles drift
+   below, each track two equal halves sliding by one half (padding-right
+   makes the halves exact), so the loop has no seam. */
+.fxWall { --wall-tile: 112px; --wall-cover: 260px; --wall-ratio: 1; position: relative; display: flex; flex-direction: column; gap: 16px; min-height: 0; }
+.fxWallFeature { position: relative; isolation: isolate; display: grid; grid-template-columns: var(--wall-cover) minmax(0, 1fr); align-items: center; gap: 28px; padding: 24px 28px; overflow: hidden; border: 1px solid var(--glass-edge); border-radius: 26px; }
+.fxWallAmbient { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+.fxWallAmbient img { position: absolute; inset: -25%; width: 150%; height: 150%; object-fit: cover; filter: blur(46px) saturate(1.6); opacity: .62; animation: fxWallFade .9s ease both; }
+.fxWallAmbient::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, color-mix(in srgb, var(--surface-strong) 18%, transparent), color-mix(in srgb, var(--surface-strong) 72%, transparent) 58%); }
+.fxWallCover { position: relative; display: block; width: var(--wall-cover); aspect-ratio: var(--wall-ratio); padding: 0; overflow: hidden; border: 0; border-radius: 18px; background: var(--glass-soft) center / cover no-repeat; cursor: pointer; box-shadow: 0 0 0 1px var(--glass-edge), 0 26px 56px -20px rgba(0, 0, 0, .7); animation: fxWallCoverIn .6s var(--spring, cubic-bezier(.2, .8, .2, 1)) both; }
+.fxWallCover img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.fxWallCover:focus-visible { outline: 2px solid var(--brand); outline-offset: 3px; }
+.fxWall.rolling .fxWallCover { animation: fxWallFlip .14s ease-out both; }
+.fxWallInfo { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 0; }
+.fxWallKicker { font: 600 12.5px var(--font-sans); letter-spacing: .04em; color: var(--text-soft); }
+.fxWallKicker.drawn { color: var(--brand); }
+.fxWallTitle { display: -webkit-box; max-width: 100%; margin: 0; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font: 700 clamp(22px, 2.4vw, 34px)/1.18 var(--font-sans); color: var(--text); overflow-wrap: anywhere; }
+.fxWallSub, .fxWallMeta { max-width: 100%; margin: 0; overflow: hidden; font: 500 13px var(--font-sans); color: var(--text-soft); text-overflow: ellipsis; white-space: nowrap; }
+.fxWallSummary { display: -webkit-box; max-width: 44em; margin: 2px 0 0; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; font: 400 13px/1.65 var(--font-sans); color: var(--text-soft); }
+.fxWallActions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
+.fxWallPrimary { height: 38px; padding: 0 22px; border: 0; border-radius: 999px; background: var(--accent-solid); color: var(--on-accent); font: 600 14px var(--font-sans); cursor: pointer; }
+.fxWallStep { width: 38px; height: 38px; padding: 0 0 2px; border: 1px solid var(--glass-edge-strong); border-radius: 50%; background: var(--glass-soft); color: var(--text); font: 500 22px/1 var(--font-sans); cursor: pointer; }
+.fxWallStep:hover { background: var(--glass-hover); }
+:is(.fxWallPrimary, .fxWallStep):focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.fxWallRows { display: flex; flex-direction: column; gap: 4px; -webkit-mask: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent); mask: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent); }
+.fxWallRow { padding: 8px 0; overflow: hidden; animation: fxWallFade .45s ease both; }
+.fxWallTrack { display: flex; gap: 12px; width: max-content; padding-right: 12px; animation: fxWallDrift 60s linear infinite; will-change: transform; }
+.fxWallTrack.reverse { animation-direction: reverse; }
+.fxWallRow:hover .fxWallTrack, .fxWall.idle .fxWallTrack { animation-play-state: paused; }
+/* Keyboard focus in a row: the row goes back to its start and scrolls to the tile (CoverWall). */
+.fxWallRow:has(.fxWallTile:focus-visible) .fxWallTrack { animation: none; }
+.fxWallTile { position: relative; flex: none; width: var(--wall-tile); aspect-ratio: var(--wall-ratio); padding: 0; overflow: hidden; border: 0; border-radius: 12px; background: var(--glass-soft); cursor: pointer; box-shadow: 0 0 0 1px var(--glass-edge), 0 10px 22px -14px rgba(0, 0, 0, .7); transition: transform .35s var(--spring, ease), box-shadow .25s ease; }
+.fxWallTile img { display: block; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+.fxWallTile:hover, .fxWallTile:focus-visible { z-index: 1; outline: none; transform: translateY(-3px) scale(1.07); }
+.fxWallTile:focus-visible { box-shadow: 0 0 0 2px var(--brand), 0 14px 28px -12px rgba(0, 0, 0, .7); }
+.fxWallTile.selected { box-shadow: 0 0 0 2.5px var(--accent-solid), 0 14px 28px -12px rgba(0, 0, 0, .7); }
+.fxWall.still .fxWallRow { overflow-x: auto; scrollbar-width: thin; }
+.fxWall.still .fxWallTrack { animation: none; }
+/* Videos: a play sign over the picture. */
+.fxWallPlay { position: absolute; left: 50%; top: 50%; width: 34%; max-width: 64px; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; background: rgba(10, 11, 16, .55); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .55), 0 4px 14px rgba(0, 0, 0, .35); pointer-events: none; }
+.fxWallPlay::before { content: ""; position: absolute; inset: 29% 24% 29% 36%; background: #fff; clip-path: polygon(0 0, 100% 50%, 0 100%); }
+/* Fitted to a box of fixed height (CoverWall's fit): the feature keeps its
+   size and the rows take the rest; the script sizes the tiles to fill it. */
+.fxWall.fit { flex: 1 1 auto; min-height: 0; overflow: hidden auto; }
+.fxWall.fit .fxWallFeature { flex: none; box-sizing: content-box; height: var(--wall-feature, auto); grid-template-rows: minmax(0, 1fr); }
+/* ...and the text beside the cover keeps to its height: the summary gives way first (4px of room for focus rings). */
+.fxWall.fit .fxWallInfo { min-height: 0; max-height: calc(100% + 8px); margin: -4px; padding: 4px; overflow: hidden; }
+.fxWall.fit .fxWallInfo > * { flex-shrink: 0; }
+.fxWall.fit .fxWallInfo > .fxWallSummary { flex-shrink: 1; min-height: 0; }
+.fxWall.fit .fxWallRows { flex: 1 1 auto; min-height: 0; justify-content: safe center; }
+@keyframes fxWallDrift { to { transform: translateX(-50%); } }
+@keyframes fxWallFade { from { opacity: 0; } }
+@keyframes fxWallCoverIn { from { opacity: 0; transform: scale(.94) translateY(8px); } }
+@keyframes fxWallFlip { from { opacity: .3; transform: scale(.97); } }
+/* The explorer's 画廊 fills the file pane. */
+.fxExplorerWall { --wall-cover: 220px; padding: 6px 32px 20px; }
+.fxWallEmpty { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; max-width: 34em; margin: 40px auto; padding: 24px 28px; border: 1px dashed var(--stroke-strong); color: var(--text-soft); line-height: 1.7; }
+.fxWallEmpty p { margin: 0; }
+.fxWallBack, .fxTonightSecondary { height: 38px; padding: 0 18px; border: 1px solid var(--stroke-strong); background: transparent; color: var(--text); font: 700 14px var(--tac-font-display); cursor: pointer; }
 .fxTonightPrimary, .fxHallOpen { height: 38px; padding: 0 20px; border: 0; background: var(--accent-solid); color: #111; font: 700 14px var(--tac-font-display); cursor: pointer; }
-.fxTonightPrimary:disabled { opacity: .5; cursor: default; }
-:is(.fxGlobeBack, .fxTonightSecondary, .fxTonightPrimary, .fxHallOpen, .fxTonightClose):focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.fxTonightPrimary:disabled, .fxTonightSecondary:disabled { opacity: .5; cursor: default; }
+:is(.fxWallBack, .fxTonightSecondary, .fxTonightPrimary, .fxHallOpen, .fxTonightClose):focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 /* The bar holds five entries now (放映厅 and 今天看什么 added): keep each label on one line and wrap on narrow screens. */
 .animePageTabBar { flex-wrap: wrap; }
 .animePageTab { white-space: nowrap; }
 .animePageTab.fxTonightButton { margin-left: auto; color: var(--brand); }
 .fxTonight { position: fixed; inset: 0; z-index: 2000; display: grid; place-items: center; padding: 24px; background: rgba(5, 6, 8, .72); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); animation: tacFadeIn .25s ease both; }
-.fxTonightPanel { display: flex; flex-direction: column; width: min(880px, 100%); max-height: calc(100dvh - 48px); overflow: hidden; border: 1px solid var(--stroke-strong); border-top: 3px solid var(--accent-solid); background: var(--tac-panel); color: var(--text); }
+.fxTonightPanel { display: flex; flex-direction: column; width: min(880px, 100%); height: min(860px, calc(100dvh - 48px)); max-height: calc(100dvh - 48px); overflow: hidden; border: 1px solid var(--stroke-strong); border-top: 3px solid var(--accent-solid); background: var(--tac-panel); color: var(--text); }
 .fxTonightPanel header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 22px 26px 8px; }
 .fxTonightPanel h2 { margin: 0; font: 700 28px/1.2 var(--tac-font-display); }
 .fxTonightPanel header p { margin: 6px 0 0; font-size: 13px; color: var(--text-soft); }
 .fxTonightClose { flex-shrink: 0; height: 32px; padding: 0 14px; border: 1px solid var(--stroke-strong); background: transparent; color: var(--text-soft); font: 600 13px var(--tac-font-display); cursor: pointer; }
-.fxTonightStage { flex: 1 1 auto; min-height: 0; display: grid; place-items: center; overflow: hidden; background: radial-gradient(ellipse at 50% 55%, var(--tac-glow), transparent 62%); }
-.fxTonightStatus { margin: 60px 0; color: var(--text-soft); }
-.fxTonightPanel footer { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 26px 20px; border-top: 1px solid var(--stroke); }
-.fxTonightChoice { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.fxTonightChoice strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 20px var(--tac-font-display); }
-.fxTonightChoice span { font-size: 13px; color: var(--text-soft); }
-.fxTonightChoice.muted { font-size: 13px; color: var(--text-faint); }
-.fxTonightActions { display: flex; flex-shrink: 0; gap: 10px; }
+.fxTonightStatus { margin: auto; padding: 24px; color: var(--text-soft); text-align: center; }
+.fxTonightWall { --wall-ratio: 2 / 3; --wall-tile: 84px; --wall-cover: 150px; padding: 4px 22px 18px; }
+.fxTonightWall .fxWallFeature { gap: 24px; padding: 20px 22px; }
+.fxTonightWall .fxWallTitle { font-size: clamp(20px, 2vw, 28px); }
 
 /* ---- 放映厅 poster ring (AnimeShowcase, j7bjpwq) ------------------------ */
 .fxHall { display: flex; flex-direction: column; gap: 16px; }
@@ -383,6 +417,23 @@
 .fxCd.open.spinning .fxCdDisc { animation: fxDiscSpin 1.8s linear .8s infinite; }
 @keyframes fxDiscSpin { from { transform: translateX(58%) translateZ(1px) rotate(0deg); } to { transform: translateX(58%) translateZ(1px) rotate(360deg); } }
 .fxCdCaption { display: flex; flex-direction: column; gap: 3px; min-height: 40px; font-size: 12px; color: var(--text-soft); }
+/* A record lifted off the shelf (CdShelf): the case it left stays dim, the
+   disc follows the pointer above everything and lands where it is let go. */
+.fxCdStage.canLift .fxCd:not(.now) { touch-action: none; }
+.fxCd.lifted { opacity: .35; }
+.fxCdGhost { position: fixed; left: 0; top: 0; z-index: 2000; width: 84px; height: 84px; pointer-events: none; will-change: transform; filter: drop-shadow(0 16px 22px rgba(0, 0, 0, .45)); }
+.fxCdGhost.landing { transition: transform .28s cubic-bezier(.2, .8, .2, 1), opacity .28s ease-in; }
+.fxCdGhostDisc {
+  position: absolute; inset: 0; overflow: hidden; border-radius: 50%;
+  background: repeating-radial-gradient(circle, rgba(0, 0, 0, .05) 0 1px, transparent 1px 3px), conic-gradient(from 20deg, #d7dbe0, #fdfdfc, #c5ced6, #ffe6a3, #bff2ff, #e9dcf5, #d7dbe0);
+  animation: obsSpin 2.4s linear infinite;
+}
+.fxCdGhostDisc img { position: absolute; inset: 9%; width: 82%; height: 82%; border-radius: 50%; object-fit: cover; -webkit-mask: radial-gradient(circle, transparent 0 15%, #000 16%); mask: radial-gradient(circle, transparent 0 15%, #000 16%); }
+.fxCdGhostDisc i { position: absolute; inset: 0; display: grid; place-items: center; font-style: normal; font-size: 26px; color: #3b4048; }
+.fxCdGhostDisc::after { content: ""; position: absolute; left: 50%; top: 50%; width: 26%; height: 26%; border-radius: 50%; transform: translate(-50%, -50%); background: radial-gradient(circle, rgba(18, 19, 24, .9) 0 30%, rgba(255, 255, 255, .75) 33% 40%, rgba(255, 255, 255, .2) 42% 100%); }
+.fxCdPlay { align-self: flex-start; height: 30px; margin-top: 6px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--accent-solid); color: var(--on-accent); font: 600 12.5px var(--font-sans, inherit); cursor: pointer; }
+.fxCdPlay:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .fxCdGhostDisc { animation: none; } }
 .fxCdCaption strong { font: 700 15px var(--tac-font-display); color: var(--text); }
 
 /* ---- TV standby helix (ChannelHelix, lqf6134) -------------------------- */
@@ -403,12 +454,19 @@
   .fxHallInfo dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .fxTonight { padding: 0; }
   .fxTonightPanel { width: 100%; height: 100dvh; max-height: none; border: 0; border-top: 3px solid var(--accent-solid); }
-  .fxTonightPanel footer { flex-direction: column; align-items: stretch; }
-  .fxTonightActions > button { flex: 1; }
+  .fxTonightPanel header { padding: 18px 18px 8px; }
+  .fxTonightWall { --wall-tile: 72px; --wall-cover: 112px; padding: 4px 12px 14px; }
+  .fxTonightWall .fxWallFeature { gap: 16px; padding: 16px; }
+  .fxTonightWall .fxWallSummary { -webkit-line-clamp: 2; }
+  .fxExplorerWall { --wall-tile: 84px; --wall-cover: 132px; padding: 4px 8px 16px; overflow: visible; }
+  .fxWallFeature { gap: 18px; padding: 16px; border-radius: 22px; }
+  .fxWallTitle { font-size: 20px; }
+  .fxWallActions .fxWallPrimary, .fxWallActions .fxTonightPrimary, .fxWallActions .fxTonightSecondary { height: 36px; padding: 0 16px; }
   .fxHelix { --fx-helix-r: 150px; min-height: 300px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .fxSphereFace, .fxPoster, .fxCd, .fxCdRig, .fxCdDisc { transition: none; }
+  .fxWallTile, .fxPoster, .fxCd, .fxCdRig, .fxCdDisc { transition: none; }
+  .fxWallCover, .fxWallAmbient img, .fxWallRow { animation: none; }
   .fxCd.open.spinning .fxCdDisc { animation: none; }
   .fxHallInfo, .fxTonight { animation: none; }
 }
