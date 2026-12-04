@@ -286,6 +286,10 @@ export default function GlobalMusicPlayer({ p2p, clients = [], user = null, onTo
   const localAudioReady = Boolean(audioTrackId && audioTrackId === currentTrackId && audioRef.current);
   const localAudioPlaying = localAudioReady && !audioRef.current.paused;
   const lyricsFollowAudio = localAudioReady && !audioBlocked;
+  // A new song waits at its start for this browser's audio to begin it, but
+  // not when the browser will not start the audio: then the lyrics keep to
+  // the room's position, as before the song changed.
+  const lyricsWaitForAudio = trackWaitingForPlayback && !audioBlocked;
   // The audio reports its time about four times a second. Its clock is
   // stamped when a report arrives, not when a poll re-renders, and runs at
   // most half a second past the last report, so when the audio stalls
@@ -302,12 +306,12 @@ export default function GlobalMusicPlayer({ p2p, clients = [], user = null, onTo
       return localLyricClock;
     }
     return {
-      position: trackWaitingForPlayback ? 0 : transportPosition,
+      position: lyricsWaitForAudio ? 0 : transportPosition,
       at: playerState?.receivedAt ?? performance.now(),
-      playing: Boolean(playerState?.isPlaying) && !trackWaitingForPlayback,
+      playing: Boolean(playerState?.isPlaying) && !lyricsWaitForAudio,
       duration: currentDuration
     };
-  }, [pendingSeek, lyricsFollowAudio, localLyricClock, trackWaitingForPlayback, transportPosition, playerState?.receivedAt, playerState?.isPlaying, currentDuration]);
+  }, [pendingSeek, lyricsFollowAudio, localLyricClock, lyricsWaitForAudio, transportPosition, playerState?.receivedAt, playerState?.isPlaying, currentDuration]);
   const queueCount = queueItems.length;
   const queuedCandidateKeys = useMemo(() => new Set(queueItems.map((item) => `${String(item?.source || "")}:${String(item?.providerTrackId || "")}`)), [queueItems]);
   const cardOpen = !dragging && (cardPinnedOpen || popupOpen);
