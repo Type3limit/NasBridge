@@ -9,7 +9,8 @@ const BOT_RISK_LEVELS = {
   "bilibili.downloader": "medium",
   "ytdlp.downloader": "medium",
   "torrent.downloader": "medium",
-  "aria2.downloader": "medium"
+  "aria2.downloader": "medium",
+  "nas.ops": "low"
 };
 
 const BOT_EXECUTION_MODES = {
@@ -21,7 +22,8 @@ const BOT_EXECUTION_MODES = {
   "bilibili.downloader": "async-job",
   "ytdlp.downloader": "async-job",
   "torrent.downloader": "async-job",
-  "aria2.downloader": "async-job"
+  "aria2.downloader": "async-job",
+  "nas.ops": "sync"
 };
 
 const BOT_HEALTH_CHECKS = {
@@ -33,7 +35,8 @@ const BOT_HEALTH_CHECKS = {
   "bilibili.downloader": ["yt-dlp", "storage-root", "bilibili-auth", "bot-queue"],
   "ytdlp.downloader": ["yt-dlp", "storage-root", "bot-queue"],
   "torrent.downloader": ["storage-root", "bot-queue"],
-  "aria2.downloader": ["storage-root", "bot-queue"]
+  "aria2.downloader": ["storage-root", "bot-queue"],
+  "nas.ops": ["storage-root", "bot-queue"]
 };
 
 const BOT_PERMISSIONS = {
@@ -45,7 +48,8 @@ const BOT_PERMISSIONS = {
   "bilibili.downloader": ["bot:invoke", "network:download", "storage:file:write"],
   "ytdlp.downloader": ["bot:invoke", "network:download", "storage:file:write"],
   "torrent.downloader": ["bot:invoke", "network:download", "storage:file:write"],
-  "aria2.downloader": ["bot:invoke", "network:download", "storage:file:write"]
+  "aria2.downloader": ["bot:invoke", "network:download", "storage:file:write"],
+  "nas.ops": ["job:status:read"]
 };
 
 const DELEGATED_JOB_OUTPUT_SCHEMA = {
@@ -101,6 +105,15 @@ const BOT_OUTPUT_SCHEMAS = {
   },
   "video.analyze": DELEGATED_JOB_OUTPUT_SCHEMA,
   "video.tag": DELEGATED_JOB_OUTPUT_SCHEMA,
+  "nas.ops": {
+    type: "object",
+    properties: {
+      status: { type: "string" },
+      overall: { type: "string" },
+      body: { type: "string" }
+    },
+    additionalProperties: true
+  },
   "bilibili.downloader": DELEGATED_JOB_OUTPUT_SCHEMA,
   "ytdlp.downloader": DELEGATED_JOB_OUTPUT_SCHEMA,
   "torrent.downloader": DELEGATED_JOB_OUTPUT_SCHEMA,
@@ -564,6 +577,7 @@ const BLOCKING_WARN_HEALTH_CHECKS = {
 const CAPABILITY_EXAMPLES = {
   "video.analyze": ["总结这个视频并保存摘要"],
   "video.tag": ["给这个视频生成标签"],
+  "nas.ops": ["NAS 系统巡检", "查看 NAS 健康状态和修复建议"],
   "music.control": ["播放周杰伦的晴天", "暂停音乐", "查看队列"],
   "bilibili.downloader": ["去 B 站找教程并下载入库"],
   search_library_files: ["找最近下载的视频", "查 Movies 目录里没有摘要的 mp4", "查最近 7 天大于 1GB 的视频"],

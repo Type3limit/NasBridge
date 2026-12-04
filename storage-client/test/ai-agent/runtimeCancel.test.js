@@ -344,3 +344,42 @@ test("a normal job still ends in the completed phase", async () => {
     assert.equal(done.result.awaitingInput, undefined);
   });
 });
+
+test("runtime enforces plugin timeoutMs by aborting the job", async () => {
+  await withTempDir(async (root) => {
+    const plugins = {
+      slow: {
+        botId: "slow",
+        displayName: "Slow",
+        description: "Slow bot",
+        inputSchema: { type: "object", properties: {} },
+        permissions: {},
+        limits: { timeoutMs: 200 },
+        execute: async (context, api) => {
+          await waitForAbort(api.signal);
+        }
+      }
+    };
+    const registry = {
+      resolve: (botId) => plugins[botId] || null,
+      toPublicCatalog: () => []
+    };
+    const runtime = await createBotRuntime({
+      clientId: "client",
+      storageRoot: root,
+      appDataRoot: path.join(root, ".nas-bot"),
+      registry,
+      concurrency: 1
+    }).init();
+
+    const job = await runtime.invoke({
+      botId: "slow",
+      chat: { hostClientId: "client", dayKey: "2026-07-02", historyPath: ".nas-chat-room/history/2026-07-02.jsonl" },
+      requester: { userId: "user", displayName: "User", role: "user" }
+    });
+    const finished = await waitForJob(runtime, (item) => item.jobId === job.jobId && item.finishedAt, 2000);
+    assert.notEqual(finished.status, "running");
+    assert.notEqual(finished.status, "queued");
+    assert.match(String(finished.error?.message || ""), /cancelled|timed out|AbortError/i);
+  });
+});

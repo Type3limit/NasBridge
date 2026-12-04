@@ -12,30 +12,88 @@ const ytDlpImportDir = process.env.YTDLP_IMPORT_DIR || "downloads/ytdlp";
 // yt-dlp process helpers
 // ──────────────────────────────────────────────
 
-async function runYtDlp(args, { cwd, onOutput } = {}) {
+// Keep only the tail of process output: download progress lines accumulate
+// unboundedly otherwise, and the whole buffer ended up inside the job error
+// message (which is persisted to JSON and broadcast).
+const MAX_PROCESS_OUTPUT_CHARS = 8000;
+
+function appendCapped(buffer, text) {
+  const next = buffer + text;
+  return next.length > MAX_PROCESS_OUTPUT_CHARS ? next.slice(-MAX_PROCESS_OUTPUT_CHARS) : next;
+}
+
+function tailLines(text = "", maxChars = 4000) {
+  const lines = String(text || "").split(/\r?\n/).filter((line) => line.trim());
+  const tail = lines.slice(-30).join("\n").trim();
+  return tail.length > maxChars ? tail.slice(-maxChars) : tail;
+}
+
+async function runYtDlp(args, { cwd, signal, onOutput } = {}) {
   return new Promise((resolve, reject) => {
-    const proc = spawn(ytDlpPath, args, {
-      cwd,
-      stdio: ["ignore", "pipe", "pipe"]
-    });
+    let proc;
+    try {
+      proc = spawn(ytDlpPath, args, {
+        cwd,
+        stdio: ["ignore", "pipe", "pipe"]
+      });
+    } catch (error) {
+      reject(new Error(`failed to start yt-dlp (${ytDlpPath}): ${error.message || error}`));
+      return;
+    }
     let stdout = "";
     let stderr = "";
+    let cancelled = false;
+    let killTimer = null;
+    const cleanup = () => {
+      signal?.removeEventListener?.("abort", onAbort);
+      if (killTimer) {
+        clearTimeout(killTimer);
+        killTimer = null;
+      }
+    };
+    function onAbort() {
+      cancelled = true;
+      try {
+        proc.kill("SIGTERM");
+      } catch { /* ignore */ }
+      // Windows ignores SIGTERM on console apps half the time; escalate.
+      killTimer = setTimeout(() => {
+        try {
+          proc.kill("SIGKILL");
+        } catch { /* ignore */ }
+      }, 3000);
+      killTimer.unref?.();
+    }
+    if (signal?.aborted) {
+      onAbort();
+    } else if (signal) {
+      signal.addEventListener("abort", onAbort, { once: true });
+    }
     proc.stdout.on("data", (chunk) => {
       const text = chunk.toString();
-      stdout += text;
+      stdout = appendCapped(stdout, text);
       onOutput?.(text, "stdout");
     });
     proc.stderr.on("data", (chunk) => {
       const text = chunk.toString();
-      stderr += text;
+      stderr = appendCapped(stderr, text);
       onOutput?.(text, "stderr");
     });
     proc.on("error", (error) => {
+      cleanup();
       reject(new Error(`failed to start yt-dlp (${ytDlpPath}): ${error.message || error}`));
     });
     proc.on("close", (code) => {
+      cleanup();
+      if (cancelled) {
+        const abortError = signal?.reason?.name === "TimeoutError"
+          ? signal.reason
+          : Object.assign(new Error("job cancelled"), { name: "AbortError" });
+        reject(abortError);
+        return;
+      }
       if (code !== 0) {
-        reject(new Error(`yt-dlp exited with code ${code}: ${(stderr || stdout).trim() || "unknown error"}`));
+        reject(new Error(`yt-dlp exited with code ${code}: ${tailLines(stderr || stdout) || "unknown error"}`));
         return;
       }
       resolve({ stdout, stderr });
@@ -148,9 +206,13 @@ function buildFormatSelector(quality = "") {
 // Metadata probe (JSON dump)
 // ──────────────────────────────────────────────
 
-async function fetchMetadata(url, tempDir) {
+async function fetchMetadata(url, tempDir, { signal } = {}) {
   const args = ["--dump-json", "--no-playlist", "--skip-download", url];
-  const { stdout } = await runYtDlp(args, { cwd: tempDir });
+  const timeoutSignal = typeof AbortSignal.timeout === "function" ? AbortSignal.timeout(15000) : null;
+  const combined = signal && timeoutSignal && typeof AbortSignal.any === "function"
+    ? AbortSignal.any([signal, timeoutSignal])
+    : (timeoutSignal || signal || undefined);
+  const { stdout } = await runYtDlp(args, { cwd: tempDir, signal: combined });
   try {
     const lines = stdout.trim().split(/\r?\n/);
     return JSON.parse(lines[lines.length - 1]);
@@ -175,18 +237,20 @@ async function downloadWithYtDlp(url, tempDir, api, { quality } = {}) {
   if (api.dependencies?.ffmpegPath && /[\\/]/.test(String(api.dependencies.ffmpegPath))) {
     args.push("--ffmpeg-location", path.dirname(String(api.dependencies.ffmpegPath)));
   }
-  if (quality) {
-    args.push("-f", buildFormatSelector(quality));
-  }
+  // Always pass -f explicitly: without it yt-dlp silently falls back to its
+  // own default format selection, ignoring the "best" default we document.
+  args.push("-f", buildFormatSelector(quality));
   args.push(url);
 
   let currentPercent = 10;
   let currentPhasePercent = 10;
   const result = await runYtDlp(args, {
     cwd: tempDir,
+    signal: api.signal,
     onOutput: async (text) => {
       const nextPercent = readYtDlpProgress(text);
-      if (nextPercent !== null && nextPercent !== currentPercent) {
+      // Multi-video posts restart at 0% per entry; never emit a regression.
+      if (nextPercent !== null && nextPercent > currentPercent) {
         currentPercent = nextPercent;
         await api.emitProgress({
           phase: "download-remote",
@@ -232,6 +296,17 @@ function extractFirstHttpUrl(value = "") {
   return cleanUrlCandidate(match?.[0] || "");
 }
 
+// Strip path traversal so a crafted targetFolder cannot escape the storage
+// root (importFileIntoLibrary resolves it directly under the root).
+export function sanitizeTargetFolder(value = "") {
+  return String(value || "")
+    .trim()
+    .replace(/\\/g, "/")
+    .split("/")
+    .filter((segment) => segment && segment !== "." && segment !== "..")
+    .join("/");
+}
+
 export function resolveYtDlpSourceUrl(context = {}) {
   const parsedArgs = context?.trigger?.parsedArgs || {};
   const direct = cleanUrlCandidate(parsedArgs.url || parsedArgs.source || parsedArgs.sourceUrl || "");
@@ -274,9 +349,9 @@ export function createYtDlpDownloaderPlugin() {
         throw new Error("请提供有效的视频 URL（以 http:// 或 https:// 开头）");
       }
       const quality = String(context?.trigger?.parsedArgs?.quality || "").trim();
-      const targetFolder = String(
-        context?.trigger?.parsedArgs?.targetFolder || ytDlpImportDir
-      ).trim();
+      const targetFolder = sanitizeTargetFolder(
+        String(context?.trigger?.parsedArgs?.targetFolder || "").trim() || ytDlpImportDir
+      );
 
       const tempDir = path.join(api.appDataRoot, "temp", context.jobId);
       await fs.promises.mkdir(tempDir, { recursive: true });
@@ -285,17 +360,18 @@ export function createYtDlpDownloaderPlugin() {
         await api.emitProgress({ phase: "parse-input", label: "解析视频信息…", percent: 5 });
         await api.appendLog(`ytdlp source: ${url}`);
 
-        // Probe metadata (best-effort, 15s timeout)
+        // Probe metadata (best-effort, killed after 15s so no orphan yt-dlp
+        // process is left running with a deleted temp dir as cwd)
         let metadata = {};
         try {
-          metadata = await Promise.race([
-            fetchMetadata(url, tempDir),
-            new Promise((resolve) => setTimeout(() => resolve({}), 15000))
-          ]);
+          metadata = await fetchMetadata(url, tempDir, { signal: api.signal });
           if (metadata?.title) {
             await api.appendLog(`metadata title: ${metadata.title}`);
           }
         } catch (err) {
+          if (api.signal?.aborted) {
+            throw err;
+          }
           await api.appendLog(`metadata probe failed: ${err.message || err}`);
         }
 

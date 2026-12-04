@@ -7,6 +7,7 @@ import { createVideoAnalyzePlugin } from "./plugins/videoAnalyze.js";
 import { createVideoTagPlugin } from "./plugins/videoTag.js";
 import { createAria2DownloaderPlugin } from "./plugins/aria2.js";
 import { createYtDlpDownloaderPlugin } from "./plugins/ytdlp.js";
+import { createNasOpsPlugin } from "./plugins/nasOps.js";
 
 export class BotRegistry {
   constructor() {
@@ -45,6 +46,7 @@ export class BotRegistry {
     this.register(createVideoTagPlugin());
     this.register(createAria2DownloaderPlugin());
     this.register(createYtDlpDownloaderPlugin());
+    this.register(createNasOpsPlugin());
     return this;
   }
 

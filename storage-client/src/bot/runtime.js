@@ -366,6 +366,21 @@ export class BotRuntime {
 
     const abortController = new AbortController();
     this.abortControllers.set(current.jobId, abortController);
+    // Enforce the plugin-declared timeoutMs; without this a stalled download
+    // or transcription job would run forever.
+    const timeoutMs = Number(plugin?.limits?.timeoutMs || 0);
+    let timeoutTimer = null;
+    if (Number.isFinite(timeoutMs) && timeoutMs > 0) {
+      timeoutTimer = setTimeout(() => {
+        if (!abortController.signal.aborted) {
+          abortController.abort(Object.assign(
+            new Error(`job timed out after ${Math.round(timeoutMs / 60000)} minutes`),
+            { name: "TimeoutError" }
+          ));
+        }
+      }, timeoutMs);
+      timeoutTimer.unref?.();
+    }
     const api = this.createPluginApi(plugin, context, current, abortController.signal);
     try {
       const result = await plugin.execute(context, api);
@@ -414,6 +429,9 @@ export class BotRuntime {
     } catch (error) {
       return this.failJob(current.jobId, error, current);
     } finally {
+      if (timeoutTimer) {
+        clearTimeout(timeoutTimer);
+      }
       this.abortControllers.delete(current.jobId);
     }
   }

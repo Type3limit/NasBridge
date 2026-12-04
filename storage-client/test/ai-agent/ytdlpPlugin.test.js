@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
 
-import { detectPrintedFilePaths, isXPostUrl } from "../../src/bot/plugins/ytdlp.js";
+import { detectPrintedFilePaths, isXPostUrl, sanitizeTargetFolder } from "../../src/bot/plugins/ytdlp.js";
 
 test("detectPrintedFilePaths keeps every file of a multi-video post in order", () => {
   const tempDir = path.resolve("tmp-job");
@@ -27,6 +27,17 @@ test("detectPrintedFilePaths ignores paths that were not written", () => {
   const lines = [path.join(tempDir, "missing.mp4"), written];
 
   assert.deepEqual(detectPrintedFilePaths(lines, tempDir, (value) => value === written), [written]);
+});
+
+test("sanitizeTargetFolder strips traversal and keeps normal folders", () => {
+  assert.equal(sanitizeTargetFolder("downloads/ytdlp"), "downloads/ytdlp");
+  assert.equal(sanitizeTargetFolder("movies/教程"), "movies/教程");
+  assert.equal(sanitizeTargetFolder("../../etc"), "etc");
+  assert.equal(sanitizeTargetFolder("a/../b/../c"), "a/b/c");
+  assert.equal(sanitizeTargetFolder("..\\..\\secret"), "secret");
+  assert.equal(sanitizeTargetFolder("/absolute/path"), "absolute/path");
+  assert.equal(sanitizeTargetFolder("./a//b/./"), "a/b");
+  assert.equal(sanitizeTargetFolder(""), "");
 });
 
 test("isXPostUrl only matches X and Twitter links", () => {
