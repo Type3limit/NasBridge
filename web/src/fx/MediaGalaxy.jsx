@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import MediaVortex from "./MediaVortex";
+import ErrorBoundary from "../components/ErrorBoundary";
 import { hashString, seededRandom, supportsWebGL2, useFxTier, useThemeMode } from "./env";
 
 /*
@@ -772,8 +773,14 @@ function Galaxy({ files, clients, thumbMap, getThumbKey, onOpen, onFail, childre
 export default function MediaGalaxy({ files = [], clients = [], thumbMap = {}, getThumbKey, onOpen, children, cue = null }) {
   const [failed, setFailed] = useState(false);
   const webgl = useMemo(() => supportsWebGL2(), []);
+  const vortex = <MediaVortex files={files} thumbMap={thumbMap} getThumbKey={getThumbKey} cue={cue}>{children}</MediaVortex>;
   if (!webgl || failed) {
-    return <MediaVortex files={files} thumbMap={thumbMap} getThumbKey={getThumbKey} cue={cue}>{children}</MediaVortex>;
+    return vortex;
   }
-  return <Galaxy files={files} clients={clients} thumbMap={thumbMap} getThumbKey={getThumbKey} onOpen={onOpen} onFail={() => setFailed(true)} cue={cue}>{children}</Galaxy>;
+  // A galaxy that throws while rendering gives way to the vortex as well.
+  return (
+    <ErrorBoundary name="galaxy" fallback={vortex}>
+      <Galaxy files={files} clients={clients} thumbMap={thumbMap} getThumbKey={getThumbKey} onOpen={onOpen} onFail={() => setFailed(true)} cue={cue}>{children}</Galaxy>
+    </ErrorBoundary>
+  );
 }

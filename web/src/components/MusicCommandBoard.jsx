@@ -1,6 +1,7 @@
 import { useContext, useMemo } from "react";
 import { PauseRegular, PlayRegular } from "@fluentui/react-icons";
 import { MusicPlayerContext } from "./GlobalMusicPlayer";
+import ErrorBoundary from "./ErrorBoundary";
 import { PixelEq } from "../fx/Glyphs";
 import { parseLyrics } from "./lyrics";
 import { useActiveLine } from "./SyncedLyrics";
@@ -47,7 +48,7 @@ export default function MusicCommandBoard() {
           <div className="tacMusicNowText">
             <strong title={currentTrack?.title || ""}>{currentTrack?.title || "还没有人点歌"}</strong>
             <span>{currentTrack ? `${currentTrack.artist || ""}${currentTrack.submittedBy ? ` · ${currentTrack.submittedBy} 点的` : ""}` : "点右上角的“点歌”，搜一首大家一起听"}</span>
-            {currentTrack ? <NowLyric text={currentTrack.lyrics} clock={lyricClock} /> : null}
+            {currentTrack ? <ErrorBoundary name="lyric line" resetKey={currentTrack.id}><NowLyric text={currentTrack.lyrics} clock={lyricClock} /></ErrorBoundary> : null}
             <i className="tacMusicProgress" style={{ "--music-progress": `${progressPercent}%` }} aria-hidden="true" />
             {currentTrack ? (
               <div className="tacMusicControls">

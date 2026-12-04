@@ -9,11 +9,13 @@ const SCROLL_KEYS = new Set(["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home
 // time). One timeout waits for the next line, so nothing runs per frame; a new
 // clock (each state update or audio tick) and a return to the tab re-sync it.
 // A line beyond the clock's reach waits for the next clock instead.
+// The index is kept with the lyrics it was found in: when the song changes,
+// the old song's line (which may be past the end of the new lyrics) is not
+// handed out for the new one; it is -1 until the new song's line is found.
 export function useActiveLine(parsed, clock) {
-  const [active, setActive] = useState(-1);
+  const [active, setActive] = useState({ parsed: null, index: -1 });
   useEffect(() => {
     if (!parsed.timed) {
-      setActive(-1);
       return undefined;
     }
     let timer = 0;
@@ -21,7 +23,7 @@ export function useActiveLine(parsed, clock) {
       clearTimeout(timer);
       const seconds = playbackPosition(clock, performance.now());
       const index = activeLineIndex(parsed.lines, seconds);
-      setActive(index);
+      setActive(current => (current.parsed === parsed && current.index === index ? current : { parsed, index }));
       const next = parsed.lines[index + 1];
       const reach = Number.isFinite(clock?.maxAhead) ? (Number(clock.position) || 0) + clock.maxAhead : Infinity;
       if (clock?.playing && next && next.time <= reach) {
@@ -38,7 +40,7 @@ export function useActiveLine(parsed, clock) {
       document.removeEventListener("visibilitychange", onVisible);
     };
   }, [parsed, clock]);
-  return active;
+  return active.parsed === parsed ? active.index : -1;
 }
 
 /*
