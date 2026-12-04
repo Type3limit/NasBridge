@@ -1008,23 +1008,6 @@ body:has(.overlay) .musicShell { z-index: 0; }
 :is(.obsApp, .lrAnimeContent) .moduleHeading h2 { margin: 0 0 6px; font: 650 30px/1.2 var(--font-sans); letter-spacing: -.01em; color: var(--text); }
 :is(.obsApp, .lrAnimeContent) .moduleHeading p { font-size: 14px; color: var(--text-soft); }
 
-/* TV: the machine-hall photo gives way to a soft prism glow behind the helix. */
-.obsApp .tvStreamRoot, .obsApp .tvPlayerArea { background: transparent; }
-.obsApp .tvPlayerArea::before { background: radial-gradient(55% 60% at 50% 48%, color-mix(in srgb, var(--prism-m) 11%, transparent), transparent 70%), radial-gradient(30% 34% at 50% 46%, color-mix(in srgb, var(--brand) 12%, transparent), transparent 70%); opacity: 1; }
-.obsApp .tvSidebar, .obsApp .tvSourcePanel, .obsApp .tvChannelList { border-color: var(--glass-edge); background: transparent; }
-.obsApp .tvSourceSelect, .obsApp .tvInput { height: 38px; border: 1px solid var(--glass-edge-strong); border-radius: 12px; background: var(--glass-soft); color: var(--text); }
-.obsApp :is(.tvIconBtn, .tvSidebarToggle) { border: 1px solid var(--glass-edge); border-radius: 50%; background: var(--glass-soft); }
-.obsApp .tvBtn { height: 32px; padding: 0 14px; border: 1px solid var(--glass-edge-strong); border-radius: 999px; background: var(--glass-soft); color: var(--text); font: 600 12.5px var(--font-sans); }
-.obsApp :is(.tvModeTab, .tvGroupHeader, .tvChannelItem, .tvSubSourceItem) { border-radius: 12px; }
-.obsApp .tvChannelLogo, .obsApp .tvChannelLogoPlaceholder { border-radius: 8px; }
-.obsApp .tvEmptyState { color: var(--text-soft); }
-.obsApp .tvStandbyArtwork .obsOrb { --orb: 120px; }
-.obsApp .tvNowPlaying { gap: 12px; border-top: 1px solid var(--glass-edge); background: transparent; }
-.obsApp .tvNowPlayingName { font: 650 16px var(--font-sans); }
-.obsApp .tvLiveBadge { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px; border: 0; border-radius: 999px; background: var(--danger-bg); color: var(--danger); font: 600 12px var(--font-sans); letter-spacing: 0; }
-.obsApp .tvLiveBadge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; animation: obsBreath 1.6s ease-in-out infinite; }
-.obsApp .tvVideo, .obsApp .tvPlayerWrapper { border-radius: 18px; }
-
 /* Anime: tabs as one segmented capsule; the tonight picker sits at its right. */
 :is(.obsApp, .lrAnimeContent) .animePageTabBar { align-items: center; gap: 10px; padding: 18px 36px 14px; border-bottom: 0; background: transparent; }
 :is(.obsApp, .lrAnimeContent) .animePageTab { height: 34px; margin: 0; padding: 0 16px; border: 1px solid transparent; border-radius: 999px; background: transparent; color: var(--text-soft); font: 600 13.5px var(--font-sans); }

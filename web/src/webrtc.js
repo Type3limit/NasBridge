@@ -1536,6 +1536,7 @@ export class P2PBridge {
       if (message.type === "music-track-enqueued") op.onMusicTrackEnqueued?.(message);
       if (message.type === "music-player-control-result") op.onMusicPlayerControlResult?.(message);
       if (message.type === "qq-music-login-result") op.onQqMusicLoginResult?.(message);
+      if (message.type === "bilibili-tv-result") op.onBilibiliTvResult?.(message);
       if (message.type === "put-file-cancelled") {
         const err = new Error("上传已取消");
         err.cancelled = true;
@@ -2965,6 +2966,45 @@ export class P2PBridge {
     }));
   }
 
+  // Bilibili for the TV page, on the storage node: action "status" | "login-start" | "login-poll" | "logout" | "feed" | "play".
+  // Bilibili's refusals come back in the reply and are raised here, after the retry: an error
+  // from the node would be taken for a broken connection. A node from before the TV page never
+  // answers; its wait ends in an error without "timeout" in it, so that is not retried either.
+  async bilibiliTv(clientId, action, payload = {}, timeoutMs = 20_000) {
+    this.markClientActivity(clientId);
+    const reply = await this.enqueueClientTask(clientId, "control", async () => this.withPeerRetry(clientId, async (peer) => {
+      const { channel, opChannelName } = await this.getChannelForOp(peer, "control");
+      const requestId = this.generateRequestId();
+      return new Promise((resolve, reject) => {
+        const opKey = this.opKey(clientId, opChannelName);
+        const timeout = setTimeout(() => {
+          const active = this.currentOp.get(opKey);
+          if (active?.requestId === requestId) {
+            active.onError(Object.assign(new Error("存储节点没有回应"), { noReply: true }));
+          }
+        }, timeoutMs);
+        this.currentOp.set(opKey, {
+          requestId,
+          onBilibiliTvResult: (message) => {
+            clearTimeout(timeout);
+            this.currentOp.delete(opKey);
+            resolve(message);
+          },
+          onError: (error) => {
+            clearTimeout(timeout);
+            this.currentOp.delete(opKey);
+            reject(error);
+          }
+        });
+        channel.send(JSON.stringify({ ...payload, type: "bilibili-tv", requestId, action }));
+      });
+    }));
+    if (reply?.error) {
+      throw new Error(reply.error);
+    }
+    return reply;
+  }
+
   async controlMusicPlayer(clientId, action, payload = {}) {
     this.markClientActivity(clientId);
     return this.enqueueClientTask(clientId, "control", async () => this.withPeerRetry(clientId, async (peer) => {
@@ -3231,6 +3271,10 @@ export class P2PBridgePool {
 
   qqMusicLogin(clientId, action, provider = "qq") {
     return this.getBridge("control").qqMusicLogin(clientId, action, provider);
+  }
+
+  bilibiliTv(clientId, action, payload = {}, timeoutMs) {
+    return this.getBridge("control").bilibiliTv(clientId, action, payload, timeoutMs);
   }
 
   controlMusicPlayer(clientId, action, payload = {}) {

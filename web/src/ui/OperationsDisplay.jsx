@@ -59,7 +59,7 @@ export function OperationsOverview({ userName = "", tabs = [], onlineCount, clie
     terminals: `${onlineCount}/${clients.length} 在线`,
     transfers: transfers ? `${transfers} 个进行中` : "队列空闲",
     shares: `${shares} 个链接`,
-    tv: "直播频道",
+    tv: "B站推荐",
     anime: "本季新番"
   };
   const summary = clients.length
