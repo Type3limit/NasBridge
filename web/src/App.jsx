@@ -32,8 +32,8 @@ import {
   FilterRegular,
   FolderAddRegular,
   FolderOpenRegular,
-  GlobeRegular,
   GridRegular,
+  ImageMultipleRegular,
   MoreHorizontalRegular,
   PlayRegular,
   ShareRegular,
@@ -68,7 +68,7 @@ import RouteDiagram from "./fx/RouteDiagram";
 import { ToastGlyph } from "./fx/Glyphs";
 import { playWarp } from "./fx/warp";
 import { CubeLoader } from "./fx/CubeDial";
-import { ExplorerGlobe } from "./fx/SphereGallery";
+import { ExplorerWall } from "./fx/CoverWall";
 import remarkGfm from "remark-gfm";
 
 const PreviewModal = lazy(() => import("./components/PreviewModal"));
@@ -973,7 +973,7 @@ export default function App() {
     [tagFilter, filteredOnlineFiles, explorerFolderEntries, currentFolderFiles]
   );
   // A photo folder (a dozen pictures or more, most of what is in it) opens as
-  // the sphere gallery; leaving it goes back to the grid. A view picked by
+  // the 画廊 (cover wall); leaving it goes back to the grid. A view picked by
   // hand wins for the rest of the session.
   const photoFolder = useMemo(() => {
     const images = currentExplorerEntries.filter((entry) => entry.kind === "file" && isImageMime(entry.file.mimeType)).length;
@@ -981,7 +981,7 @@ export default function App() {
   }, [currentExplorerEntries]);
   useEffect(() => {
     if (viewModePickedRef.current) return;
-    setViewMode((mode) => (photoFolder ? "globe" : mode === "globe" ? "grid" : mode));
+    setViewMode((mode) => (photoFolder ? "wall" : mode === "wall" ? "grid" : mode));
   }, [photoFolder, currentExplorerPath]);
   const explorerBreadcrumbs = useMemo(() => {
     const segments = getPathSegments(currentExplorerPath);
@@ -1601,13 +1601,13 @@ export default function App() {
                   <FolderAddRegular />
                 </button>
                 <div className="obsSegment" role="group" aria-label="展示模式">
-                  {[["grid", "网格", <GridRegular key="i" />], ["details", "列表", <TextBulletListLtrRegular key="i" />], ["globe", "球形", <GlobeRegular key="i" />]].map(([mode, label, icon]) => (
+                  {[["grid", "网格", <GridRegular key="i" />], ["details", "列表", <TextBulletListLtrRegular key="i" />], ["wall", "画廊", <ImageMultipleRegular key="i" />]].map(([mode, label, icon]) => (
                     <button
                       key={mode}
                       type="button"
                       className={`obsSegmentItem${viewMode === mode ? " active" : ""}`}
                       aria-pressed={viewMode === mode}
-                      data-tip={mode === "globe" ? "球形相册：图片目录会自动用它打开" : undefined}
+                      data-tip={mode === "wall" ? "画廊：选中的放大，其余在下面滚动；图片目录会自动用它打开" : undefined}
                       onClick={() => { viewModePickedRef.current = true; setViewMode(mode); }}
                     >
                       {icon}<span>{label}</span>
@@ -1855,7 +1855,7 @@ export default function App() {
             </>
           )}
 
-          {viewMode === "globe" && <ExplorerGlobe entries={currentExplorerEntries} thumbMap={thumbMap} getThumbKey={getThumbKey} isImage={isImageMime} isVideo={isVideoMime} onOpen={preview} onExit={() => { viewModePickedRef.current = true; setViewMode("grid"); }} />}
+          {viewMode === "wall" && <ExplorerWall entries={currentExplorerEntries} thumbMap={thumbMap} getThumbKey={getThumbKey} isImage={isImageMime} isVideo={isVideoMime} metaOf={describeWallFile} onOpen={preview} onExit={() => { viewModePickedRef.current = true; setViewMode("grid"); }} />}
           {viewMode === "grid" && (
             <div
               className="fileList fileGridScroller"
@@ -2255,6 +2255,16 @@ export default function App() {
       return `终端-${clientId.slice(0, 6)}`;
     }
     return name;
+  }
+
+  // The 画廊's line under a file's name: its size, its node and when it changed.
+  function describeWallFile(file) {
+    const changed = file?.updatedAt || file?.createdAt;
+    return [
+      Number.isFinite(file?.size) ? formatBytes(file.size) : "",
+      getClientDisplayName(file?.clientId),
+      changed ? new Date(changed).toLocaleDateString("zh-CN") : ""
+    ].filter(Boolean).join(" · ");
   }
 
   function clearPreview() {

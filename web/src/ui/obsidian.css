@@ -618,17 +618,15 @@ body:has(.overlay) .musicShell { z-index: 0; }
 }
 .obsApp .uploadList .uploadInlineCancel:hover { border-color: color-mix(in srgb, var(--danger) 55%, transparent); background: var(--danger-bg); color: var(--danger); }
 
-/* Sphere gallery: glass frames instead of prints. */
-.obsApp .fxGlobeView .fxSphereFace { padding: 4px; border: 1px solid var(--glass-edge-strong); border-radius: 12px; background: var(--glass-strong); }
-.obsApp .fxGlobeView .fxSphereFace img { border-radius: 9px; }
-.obsApp .fxGlobeEmpty { align-items: center; text-align: center; color: var(--text-soft); border: 1px solid var(--glass-edge); border-radius: 22px; background: color-mix(in srgb, var(--text) 4%, transparent); }
-.obsApp .fxGlobeEmpty.loading p::before {
+/* 画廊 (cover wall) when it cannot be filled yet. */
+.obsApp .fxWallEmpty { align-items: center; text-align: center; color: var(--text-soft); border: 1px solid var(--glass-edge); border-radius: 22px; background: color-mix(in srgb, var(--text) 4%, transparent); }
+.obsApp .fxWallEmpty.loading p::before {
   content: ""; display: block; width: 28px; height: 28px; margin: 0 auto 14px; border-radius: 50%;
   background: conic-gradient(from 0deg, transparent, var(--prism-c), var(--prism-m), var(--brand));
   -webkit-mask: radial-gradient(closest-side, transparent 70%, #000 72%); mask: radial-gradient(closest-side, transparent 70%, #000 72%);
   animation: obsSpin 1.1s linear infinite;
 }
-.obsApp .fxGlobeBack { border-radius: 999px; border-color: var(--glass-edge-strong); background: var(--glass-soft); font: 600 13px var(--font-sans); letter-spacing: 0; }
+.obsApp .fxWallBack { border-radius: 999px; border-color: var(--glass-edge-strong); background: var(--glass-soft); font: 600 13px var(--font-sans); letter-spacing: 0; }
 
 /* ---------- 4c. Transfers ---------- */
 .obsTransferHero { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 24px; min-height: 150px; margin: 18px 32px 6px; padding: 26px 32px; overflow: hidden; border: 1px solid var(--glass-edge); border-radius: 24px; background: var(--surface); }
@@ -1167,7 +1165,7 @@ body:has(.overlay) .musicShell { z-index: 0; }
 :is(.obsApp, .lrAnimeContent) .fxHallInfo dd { font: 400 22px/1.15 var(--font-serif); }
 :is(.obsApp, .lrAnimeContent) .fxHallTags li { border-color: var(--glass-edge-strong); border-radius: 999px; }
 :is(.obsApp, .lrAnimeContent) .fxHallOpen, .fxTonightPrimary { border-radius: 999px; color: var(--on-accent); font: 600 14px var(--font-sans); }
-.fxTonightSecondary, .fxTonightClose, .fxGlobeBack { border-radius: 999px; font-family: var(--font-sans); }
+.fxTonightSecondary, .fxTonightClose, .fxWallBack { border-radius: 999px; font-family: var(--font-sans); }
 .fxTonightPanel { border-radius: 26px; }
 .fxTonightPanel h2 { font: 650 26px/1.2 var(--font-sans); }
 
@@ -1562,7 +1560,7 @@ body:has(.overlay) .musicShell { z-index: 0; }
 @keyframes obsBootTitle { from { opacity: 0; transform: translateY(12px); letter-spacing: .12em; } }
 @keyframes obsBootLine { from { transform: scaleX(0); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
-  .obsApp .fileGrid .gridItem, .obsApp .uploadGridItem .thumbFallback, .obsTransferHero.running .obsTransferLanes i, .obsApp .fxGlobeEmpty.loading p::before,
+  .obsApp .fileGrid .gridItem, .obsApp .uploadGridItem .thumbFallback, .obsTransferHero.running .obsTransferLanes i, .obsApp .fxWallEmpty.loading p::before,
   .obsQueueState::before, .obsApp .fxChannel.online .fxLamp i, .obsApp .tvLiveBadge::before,
   .obsStage, .obsSweep::before, .obsApp .toastItem, .obsCapsule.live .obsCapsuleDot, .obsApp .tacMusicBoard.playing .tacMusicNow img, :root .musicDock.playing .musicDockCover { animation: none; }
   .obsDockLens, .obsDockIcon { transition: none; }

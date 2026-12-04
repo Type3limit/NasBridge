@@ -17,7 +17,7 @@ import { apiRequest } from "../api";
 import VideoPlayerControls, { VideoDanmakuComposer } from "./VideoPlayerControls";
 import VideoViewportSurface from "./VideoViewportSurface";
 import AnimeShowcase from "../fx/AnimeShowcase";
-import { AnimeTonight } from "../fx/SphereGallery";
+import { AnimeTonight } from "../fx/CoverWall";
 
 const BGM_API = "https://api.bgm.tv";
 const BGM_HEADERS = { "User-Agent": "nas-media-manager/1.0 (https://github.com)" };
