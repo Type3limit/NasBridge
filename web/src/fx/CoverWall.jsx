@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { prefersReducedMotion } from "./env";
 import { useIsMobile } from "../hooks/useIsMobile";
+import { dealRows, fitCover, fitRows, settleItems } from "./coverWallLayout.js";
 
 /*
  * A cover wall (Apple Music on a foldable phone): the chosen item large at the
@@ -11,32 +12,14 @@ import { useIsMobile } from "../hooks/useIsMobile";
  * the whole wall stops while it is off screen. With reduced motion the rows
  * stand still and scroll by hand.
  * Given a box of fixed height (fit), the wall fills it: the cover takes about
- * two fifths of the height and the rows share the rest.
+ * two fifths of the height (the text beside it keeps to that height, so the
+ * rows stay put whichever item is up top) and the rows share the rest.
  * Two uses: the explorer's 画廊 view (pictures, and videos with a thumbnail)
  * and the anime page's "今天看什么" draw.
  */
 const GAP = 12;
 // Drift speeds of the rows, in px per second.
 const SPEEDS = [26, 34, 22, 30];
-// The stylesheet's room around the tiles (keep in step with fx.css): 8px
-// above and below each tile, rows 4px apart; the feature's padding and border.
-const ROW_PAD = 16;
-const ROW_GAP = 4;
-const FEATURE_PAD = 50;
-
-// Rows from the items: dealt in turn when there are plenty; otherwise every row
-// has them all, each starting further along, so neighbors do not line up.
-function dealRows(items, rowCount) {
-  if (!items.length) return [];
-  if (items.length >= rowCount * 8) {
-    return Array.from({ length: rowCount }, (_, row) => items.filter((_, index) => index % rowCount === row));
-  }
-  return Array.from({ length: rowCount }, (_, row) => {
-    const shift = Math.floor((row * items.length) / rowCount);
-    return [...items.slice(shift), ...items.slice(0, shift)];
-  });
-}
-
 // A box's content size (padding left out) and the tile size its stylesheet sets, followed as they change.
 function useContentBox(ref) {
   const [box, setBox] = useState({ width: 0, height: 0, tile: 0 });
@@ -60,22 +43,6 @@ function useContentBox(ref) {
   return box;
 }
 
-// The cover's width in a wall of this size: about two fifths of the height, at most two fifths of the width.
-function fitCover(box, fit) {
-  const width = (box.height * 0.42 - FEATURE_PAD) / fit.tall;
-  return Math.round(Math.max(fit.minCover, Math.min(width, fit.maxCover, box.width * 0.42)));
-}
-
-// Rows for the height left under the feature: three, two if that keeps the
-// tiles from getting too small, more while there is room for full-size tiles.
-function fitRows(height, fit) {
-  const tileFor = rows => (height - rows * ROW_PAD - (rows - 1) * ROW_GAP) / (rows * fit.tall);
-  let rows = 3;
-  while (rows > 2 && tileFor(rows) < fit.minTile) rows -= 1;
-  while (rows < fit.maxRows && tileFor(rows) > fit.maxTile && tileFor(rows + 1) >= fit.minTile) rows += 1;
-  return { rows, tile: Math.floor(Math.max(fit.minTile * 0.8, Math.min(fit.maxTile, tileFor(rows)))) };
-}
-
 function useOnScreen(ref) {
   const [onScreen, setOnScreen] = useState(true);
   useEffect(() => {
@@ -96,11 +63,14 @@ export function CoverWall({ items, selected, onSelect, onOpen, renderInfo, fit =
   const onScreen = useOnScreen(wallRef);
   const [still] = useState(() => prefersReducedMotion());
   const current = items[selected] || items[0] || null;
-  const fitted = fit && box.height > 0 && rowsBox.height > 0 ? { cover: fitCover(box, fit), ...fitRows(rowsBox.height, fit) } : null;
+  const cover = fit && box.height > 0 ? fitCover(box, fit) : 0;
+  const fitted = cover && rowsBox.height > 0 ? { cover, feature: Math.round(cover * fit.tall), ...fitRows(rowsBox.height, fit) } : null;
   const rows = fitted ? fitted.rows : 3;
   const tile = fitted ? fitted.tile : box.tile || 112;
   const width = box.width;
 
+  // Rows dealt again (other items, another row count) come in fresh, fading in, rather than jumping along.
+  const deal = useMemo(() => `${rows}:${items.map(item => item.key).join("|")}`, [items, rows]);
   const tracks = useMemo(() => {
     const step = tile + GAP;
     // Each half of a drifting row is at least as wide as the row, so the loop never shows its seam.
@@ -124,7 +94,12 @@ export function CoverWall({ items, selected, onSelect, onOpen, renderInfo, fit =
   const revealTile = event => {
     const row = event.currentTarget;
     const tileNode = event.target;
-    if (still || !tileNode.matches?.(".fxWallTile:focus-visible")) return;
+    if (still || !tileNode.matches?.(".fxWallTile")) return;
+    if (!tileNode.matches(":focus-visible")) {
+      // Reached by pointer (after the keyboard, maybe): the row drifts again from its start.
+      row.scrollLeft = 0;
+      return;
+    }
     requestAnimationFrame(() => {
       if (document.activeElement !== tileNode) return;
       const rowBox = row.getBoundingClientRect();
@@ -141,7 +116,7 @@ export function CoverWall({ items, selected, onSelect, onOpen, renderInfo, fit =
     <div
       ref={wallRef}
       className={`fxWall${fit ? " fit" : ""}${still ? " still" : ""}${onScreen ? "" : " idle"}${rolling ? " rolling" : ""} ${className}`.trim()}
-      style={fitted ? { "--wall-tile": `${fitted.tile}px`, "--wall-cover": `${fitted.cover}px` } : undefined}
+      style={fitted ? { "--wall-tile": `${fitted.tile}px`, "--wall-cover": `${fitted.cover}px`, "--wall-feature": `${fitted.feature}px` } : undefined}
       role="group"
       aria-label={label}
     >
@@ -149,15 +124,24 @@ export function CoverWall({ items, selected, onSelect, onOpen, renderInfo, fit =
         <div className="fxWallAmbient" aria-hidden="true">
           <img key={current.key} src={current.src} alt="" draggable="false" />
         </div>
-        <button type="button" className="fxWallCover" key={current.key} onClick={() => onOpen?.(selected)} aria-label={current.label} tabIndex={onOpen ? 0 : -1}>
-          <img src={current.cover || current.src} alt="" draggable="false" />
+        <button
+          type="button"
+          className="fxWallCover"
+          key={current.key}
+          onClick={() => onOpen?.(selected)}
+          aria-label={current.label}
+          tabIndex={onOpen ? 0 : -1}
+          style={current.cover && current.cover !== current.src ? { backgroundImage: `url(${JSON.stringify(current.src)})` } : undefined}
+        >
+          {/* The larger picture shows over the tile's own, which is loaded already; not while the draw rolls through. */}
+          <img src={rolling ? current.src : current.cover || current.src} alt="" draggable="false" />
           {current.video ? <span className="fxWallPlay" aria-hidden="true" /> : null}
         </button>
         <div className="fxWallInfo">{renderInfo(current)}</div>
       </div>
       <div className="fxWallRows" ref={rowsRef}>
         {tracks.map((track, row) => (
-          <div key={row} className="fxWallRow" onFocus={revealTile} onBlur={settleRow}>
+          <div key={`${deal}:${row}`} className="fxWallRow" onFocus={revealTile} onBlur={settleRow}>
             <div className={`fxWallTrack${track.reverse ? " reverse" : ""}`} style={{ animationDuration: `${track.seconds.toFixed(1)}s` }}>
               {track.tiles.map(({ item, key, first }) => (
                 <button
@@ -183,20 +167,66 @@ export function CoverWall({ items, selected, onSelect, onOpen, renderInfo, fit =
   );
 }
 
+// A show's summary beside the cover: as many whole lines as the room left there
+// allows (it gives way first in a fitted wall), up to three, or none.
+function WallSummary({ text }) {
+  const ref = useRef(null);
+  useLayoutEffect(() => {
+    const node = ref.current;
+    if (!node) return undefined;
+    const fit = () => {
+      node.style.removeProperty("-webkit-line-clamp");
+      node.style.removeProperty("display");
+      const lineHeight = parseFloat(getComputedStyle(node).lineHeight) || 21;
+      const lines = Math.min(3, Math.floor((node.clientHeight + 1) / lineHeight));
+      if (lines < 1) node.style.setProperty("display", "none");
+      else node.style.setProperty("-webkit-line-clamp", String(lines));
+    };
+    fit();
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(fit);
+    observer?.observe(node.parentElement);
+    return () => observer?.disconnect();
+  }, [text]);
+  return <p ref={ref} className="fxWallSummary">{text}</p>;
+}
+
 /* Explorer 画廊: the pictures and videos of the current folder that have a thumbnail. */
-const EXPLORER_FIT = { tall: 1, minTile: 88, maxTile: 170, maxRows: 4, minCover: 180, maxCover: 340 };
-const POSTER_FIT = { tall: 1.5, minTile: 64, maxTile: 112, maxRows: 3, minCover: 120, maxCover: 240 };
+const EXPLORER_FIT = { tall: 1, minTile: 88, maxTile: 170, maxRows: 4, minCover: 190, maxCover: 340 };
+const POSTER_FIT = { tall: 1.5, minTile: 64, maxTile: 112, maxRows: 3, minCover: 140, maxCover: 240 };
+
+// The items to show: a folder that is filling up with thumbnails takes the new
+// ones after a quiet moment, so its rows are not dealt again at every one.
+function useSettledItems(items) {
+  const [shown, setShown] = useState(items);
+  const latest = useRef(items);
+  latest.current = items;
+  const plan = settleItems(shown, items);
+  // While filling, wait on what the folder holds rather than on each new list of it:
+  // the explorer makes a new one every few seconds, and at every thumbnail anywhere.
+  const waitingFor = plan === "later" ? items.map(item => item.key).join("|") : items;
+  useEffect(() => {
+    if (plan === "same") return undefined;
+    if (plan === "now") {
+      setShown(latest.current);
+      return undefined;
+    }
+    const timer = setTimeout(() => setShown(latest.current), 1500);
+    return () => clearTimeout(timer);
+  }, [plan, waitingFor]);
+  return plan === "now" ? items : shown;
+}
 
 export function ExplorerWall({ entries, thumbMap, getThumbKey, isImage, isVideo, metaOf, onOpen, onExit }) {
   // On a phone the explorer scrolls with the page, so the wall keeps its own size.
   const mobile = useIsMobile();
-  const items = useMemo(() => entries
+  const found = useMemo(() => entries
     .filter(entry => entry.kind !== "folder" && (isImage(entry.file?.mimeType) || isVideo(entry.file?.mimeType)) && thumbMap[getThumbKey(entry.file)]?.url)
     .slice(0, 80)
     .map((entry, index) => {
       const video = isVideo(entry.file.mimeType);
       return { key: entry.key, src: thumbMap[getThumbKey(entry.file)].url, label: `${video ? "播放" : "预览"} ${entry.file.name}`, file: entry.file, video, index };
     }), [entries, thumbMap, getThumbKey, isImage, isVideo]);
+  const items = useSettledItems(found);
   // Kept by file, so the choice stays put while more thumbnails arrive.
   const [selectedKey, setSelectedKey] = useState("");
   const selected = Math.max(0, items.findIndex(item => item.key === selectedKey));
@@ -340,7 +370,17 @@ function TonightDraw({ fetchCalendar, fetchTrending, imageOf, nameOf, onPick, on
   };
 
   return (
-    <div className="fxTonight" role="dialog" aria-modal="true" aria-label="今天看什么">
+    <div
+      className="fxTonight"
+      role="dialog"
+      aria-modal="true"
+      aria-label="今天看什么"
+      onKeyDown={event => {
+        // Keys in the dialog stay in it: the page behind may act on them (the living room plays a file on Enter).
+        event.stopPropagation();
+        if (event.key === "Escape") onClose();
+      }}
+    >
       <div className="fxTonightPanel">
         <header>
           <div>
@@ -377,7 +417,7 @@ function TonightDraw({ fetchCalendar, fetchTrending, imageOf, nameOf, onPick, on
                   <h3 className="fxWallTitle" title={nameOf(show)}>{nameOf(show)}</h3>
                   {original ? <p className="fxWallSub">{original}</p> : null}
                   <p className="fxWallMeta">{[score ? `评分 ${Number(score).toFixed(1)}` : "", show.air_date || show.date || ""].filter(Boolean).join(" · ") || " "}</p>
-                  {show.summary ? <p className="fxWallSummary">{show.summary}</p> : null}
+                  {show.summary ? <WallSummary text={show.summary} /> : null}
                   <div className="fxWallActions">
                     <button type="button" className="fxTonightPrimary" onClick={draw} disabled={rolling}>{drawn ? "再抽一次" : "抽一部"}</button>
                     <button type="button" className="fxTonightSecondary" onClick={() => onPick(show)} disabled={rolling}>查看详情</button>

@@ -283,7 +283,7 @@
 .fxWallAmbient { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
 .fxWallAmbient img { position: absolute; inset: -25%; width: 150%; height: 150%; object-fit: cover; filter: blur(46px) saturate(1.6); opacity: .62; animation: fxWallFade .9s ease both; }
 .fxWallAmbient::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, color-mix(in srgb, var(--surface-strong) 18%, transparent), color-mix(in srgb, var(--surface-strong) 72%, transparent) 58%); }
-.fxWallCover { position: relative; display: block; width: var(--wall-cover); aspect-ratio: var(--wall-ratio); padding: 0; overflow: hidden; border: 0; border-radius: 18px; background: var(--glass-soft); cursor: pointer; box-shadow: 0 0 0 1px var(--glass-edge), 0 26px 56px -20px rgba(0, 0, 0, .7); animation: fxWallCoverIn .6s var(--spring, cubic-bezier(.2, .8, .2, 1)) both; }
+.fxWallCover { position: relative; display: block; width: var(--wall-cover); aspect-ratio: var(--wall-ratio); padding: 0; overflow: hidden; border: 0; border-radius: 18px; background: var(--glass-soft) center / cover no-repeat; cursor: pointer; box-shadow: 0 0 0 1px var(--glass-edge), 0 26px 56px -20px rgba(0, 0, 0, .7); animation: fxWallCoverIn .6s var(--spring, cubic-bezier(.2, .8, .2, 1)) both; }
 .fxWallCover img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .fxWallCover:focus-visible { outline: 2px solid var(--brand); outline-offset: 3px; }
 .fxWall.rolling .fxWallCover { animation: fxWallFlip .14s ease-out both; }
@@ -291,7 +291,7 @@
 .fxWallKicker { font: 600 12.5px var(--font-sans); letter-spacing: .04em; color: var(--text-soft); }
 .fxWallKicker.drawn { color: var(--brand); }
 .fxWallTitle { display: -webkit-box; max-width: 100%; margin: 0; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font: 700 clamp(22px, 2.4vw, 34px)/1.18 var(--font-sans); color: var(--text); overflow-wrap: anywhere; }
-.fxWallSub, .fxWallMeta { margin: 0; font: 500 13px var(--font-sans); color: var(--text-soft); }
+.fxWallSub, .fxWallMeta { max-width: 100%; margin: 0; overflow: hidden; font: 500 13px var(--font-sans); color: var(--text-soft); text-overflow: ellipsis; white-space: nowrap; }
 .fxWallSummary { display: -webkit-box; max-width: 44em; margin: 2px 0 0; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; font: 400 13px/1.65 var(--font-sans); color: var(--text-soft); }
 .fxWallActions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
 .fxWallPrimary { height: 38px; padding: 0 22px; border: 0; border-radius: 999px; background: var(--accent-solid); color: var(--on-accent); font: 600 14px var(--font-sans); cursor: pointer; }
@@ -299,7 +299,7 @@
 .fxWallStep:hover { background: var(--glass-hover); }
 :is(.fxWallPrimary, .fxWallStep):focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .fxWallRows { display: flex; flex-direction: column; gap: 4px; -webkit-mask: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent); mask: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent); }
-.fxWallRow { padding: 8px 0; overflow: hidden; }
+.fxWallRow { padding: 8px 0; overflow: hidden; animation: fxWallFade .45s ease both; }
 .fxWallTrack { display: flex; gap: 12px; width: max-content; padding-right: 12px; animation: fxWallDrift 60s linear infinite; will-change: transform; }
 .fxWallTrack.reverse { animation-direction: reverse; }
 .fxWallRow:hover .fxWallTrack, .fxWall.idle .fxWallTrack { animation-play-state: paused; }
@@ -318,7 +318,11 @@
 /* Fitted to a box of fixed height (CoverWall's fit): the feature keeps its
    size and the rows take the rest; the script sizes the tiles to fill it. */
 .fxWall.fit { flex: 1 1 auto; min-height: 0; overflow: hidden auto; }
-.fxWall.fit .fxWallFeature { flex: none; }
+.fxWall.fit .fxWallFeature { flex: none; box-sizing: content-box; height: var(--wall-feature, auto); grid-template-rows: minmax(0, 1fr); }
+/* ...and the text beside the cover keeps to its height: the summary gives way first (4px of room for focus rings). */
+.fxWall.fit .fxWallInfo { min-height: 0; max-height: calc(100% + 8px); margin: -4px; padding: 4px; overflow: hidden; }
+.fxWall.fit .fxWallInfo > * { flex-shrink: 0; }
+.fxWall.fit .fxWallInfo > .fxWallSummary { flex-shrink: 1; min-height: 0; }
 .fxWall.fit .fxWallRows { flex: 1 1 auto; min-height: 0; justify-content: safe center; }
 @keyframes fxWallDrift { to { transform: translateX(-50%); } }
 @keyframes fxWallFade { from { opacity: 0; } }
@@ -345,6 +349,7 @@
 .fxTonightStatus { margin: auto; padding: 24px; color: var(--text-soft); text-align: center; }
 .fxTonightWall { --wall-ratio: 2 / 3; --wall-tile: 84px; --wall-cover: 150px; padding: 4px 22px 18px; }
 .fxTonightWall .fxWallFeature { gap: 24px; padding: 20px 22px; }
+.fxTonightWall .fxWallTitle { font-size: clamp(20px, 2vw, 28px); }
 
 /* ---- 放映厅 poster ring (AnimeShowcase, j7bjpwq) ------------------------ */
 .fxHall { display: flex; flex-direction: column; gap: 16px; }
@@ -461,7 +466,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .fxWallTile, .fxPoster, .fxCd, .fxCdRig, .fxCdDisc { transition: none; }
-  .fxWallCover, .fxWallAmbient img { animation: none; }
+  .fxWallCover, .fxWallAmbient img, .fxWallRow { animation: none; }
   .fxCd.open.spinning .fxCdDisc { animation: none; }
   .fxHallInfo, .fxTonight { animation: none; }
 }
