@@ -11,7 +11,7 @@ export default function MiniMusicBar() {
   const { currentTrack, isPlaying, togglePlay, nextTrack, openDeck, upcomingCount = 0, skipLabel = "下一首", mySkipVoted = false } = ctx;
 
   return (
-    <div className={`mobileMinimusicBar${isPlaying ? " playing" : ""}`} role="region" aria-label="正在播放" onClick={() => openDeck?.(upcomingCount ? "queue" : "search")}>
+    <div className={`mobileMinimusicBar${isPlaying ? " playing" : ""}`} role="region" aria-label="正在播放" onClick={() => openDeck?.("shelf")}>
       {/* Cover art */}
       <div className="mobileMinimusicCover" aria-hidden="true">
         {currentTrack?.coverUrl ? (
@@ -56,7 +56,7 @@ export default function MiniMusicBar() {
         <button
           type="button"
           className="mobileMinimusicDeck"
-          onClick={(e) => { e.stopPropagation(); openDeck?.(upcomingCount ? "queue" : "search"); }}
+          onClick={(e) => { e.stopPropagation(); openDeck?.("shelf"); }}
           aria-label="打开点歌台"
         >
           点歌 <span>{upcomingCount}</span>
