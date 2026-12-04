@@ -356,6 +356,91 @@ export async function getBilibiliLoggedInUser(options = {}) {
   }
 }
 
+// The node's one Bilibili login, shared by the bot's downloads and the TV page:
+// the cookie file, a little state beside it, and the process env the requests read first.
+export function getBilibiliCookieStorePath(appDataRoot = "") {
+  const explicit = String(process.env.BOT_BILIBILI_COOKIE_FILE || "").trim();
+  return explicit || path.join(String(appDataRoot || ""), DEFAULT_BILIBILI_COOKIE_FILE_NAME);
+}
+
+function getBilibiliAuthStatePath(appDataRoot = "") {
+  return path.join(String(appDataRoot || ""), DEFAULT_BILIBILI_AUTH_STATE_FILE_NAME);
+}
+
+async function readBilibiliAuthState(appDataRoot = "") {
+  try {
+    const raw = await fs.promises.readFile(getBilibiliAuthStatePath(appDataRoot), "utf8");
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+async function writeBilibiliAuthState(appDataRoot = "", payload = {}) {
+  await fs.promises.mkdir(String(appDataRoot || ""), { recursive: true });
+  await fs.promises.writeFile(getBilibiliAuthStatePath(appDataRoot), `${JSON.stringify(payload, null, 2)}\n`, "utf8");
+}
+
+export async function persistBilibiliAuth(api, cookies = [], user = null) {
+  const cookieFilePath = getBilibiliCookieStorePath(api.appDataRoot);
+  await fs.promises.mkdir(path.dirname(cookieFilePath), { recursive: true });
+  await fs.promises.writeFile(cookieFilePath, `${JSON.stringify(cookies, null, 2)}\n`, "utf8");
+  const cookieMap = new Map(cookies.map((item) => [String(item?.name || ""), String(item?.value || "")]));
+  process.env.BOT_BILIBILI_COOKIE_FILE = cookieFilePath;
+  process.env.BOT_BILIBILI_COOKIE_HEADER = "";
+  process.env.BOT_BILIBILI_SESSDATA = cookieMap.get("SESSDATA") || "";
+  process.env.BOT_BILIBILI_BUVID3 = cookieMap.get("buvid3") || process.env.BOT_BILIBILI_BUVID3 || "";
+  process.env.BOT_BILIBILI_DEDEUSERID = cookieMap.get("DedeUserID") || "";
+  process.env.BOT_BILIBILI_BILI_JCT = cookieMap.get("bili_jct") || "";
+  await writeBilibiliAuthState(api.appDataRoot, {
+    isLoggedIn: true,
+    updatedAt: new Date().toISOString(),
+    cookieFilePath,
+    user: user && typeof user === "object" ? user : null
+  });
+  return cookieFilePath;
+}
+
+export async function clearBilibiliAuth(api) {
+  const cookieFilePath = getBilibiliCookieStorePath(api.appDataRoot);
+  await Promise.all([
+    fs.promises.rm(cookieFilePath, { force: true }).catch(() => {}),
+    fs.promises.rm(getBilibiliAuthStatePath(api.appDataRoot), { force: true }).catch(() => {})
+  ]);
+  process.env.BOT_BILIBILI_COOKIE_FILE = "";
+  process.env.BOT_BILIBILI_COOKIE_HEADER = "";
+  process.env.BOT_BILIBILI_SESSDATA = "";
+  process.env.BOT_BILIBILI_BUVID3 = "";
+  process.env.BOT_BILIBILI_DEDEUSERID = "";
+  process.env.BOT_BILIBILI_BILI_JCT = "";
+}
+
+export async function resolveBilibiliUserProfile(api) {
+  const remote = await getBilibiliLoggedInUser({ signal: api.signal });
+  if (remote) {
+    await writeBilibiliAuthState(api.appDataRoot, {
+      ...(await readBilibiliAuthState(api.appDataRoot)),
+      isLoggedIn: true,
+      updatedAt: new Date().toISOString(),
+      cookieFilePath: getBilibiliCookieStorePath(api.appDataRoot),
+      user: remote
+    });
+    return remote;
+  }
+  const cached = await readBilibiliAuthState(api.appDataRoot);
+  if (cached?.isLoggedIn) {
+    // Cookie has expired: remote check returned null despite local state saying logged-in.
+    // Mark the state as logged-out so future callers don't get a stale cached identity.
+    await writeBilibiliAuthState(api.appDataRoot, {
+      ...cached,
+      isLoggedIn: false,
+      updatedAt: new Date().toISOString()
+    }).catch(() => {});
+  }
+  return null;
+}
+
 export async function getBilibiliRequestHeaders({ sourceUrl = "https://www.bilibili.com/", userAgent = "", cookieHeader = "", includeCookies = true } = {}) {
   const referer = String(sourceUrl || "https://www.bilibili.com/").trim() || "https://www.bilibili.com/";
   const configuredCookieHeader = includeCookies ? await getConfiguredBilibiliCookieHeader(referer) : "";
@@ -402,11 +487,13 @@ async function getWbiKeys(signal) {
   if (cachedWbiKeys && Date.now() - cachedWbiKeysAt < WBI_KEYS_TTL_MS) {
     return cachedWbiKeys;
   }
+  // Asked without cookies, nav answers -101 (not logged in), yet it still carries the keys.
   const data = await fetchBilibiliJson("/x/web-interface/nav", {
     signal,
     sourceUrl: "https://www.bilibili.com/",
     includeCookies: false,
-    allowAnonymousRetry: false
+    allowAnonymousRetry: false,
+    okCodes: [0, -101]
   });
   const imgUrl = String(data?.wbi_img?.img_url || "").trim();
   const subUrl = String(data?.wbi_img?.sub_url || "").trim();
@@ -423,7 +510,7 @@ async function getWbiKeys(signal) {
   return cachedWbiKeys;
 }
 
-async function fetchBilibiliJson(endpointPath, { params = {}, signal, sourceUrl = "https://www.bilibili.com/", useWbi = false, includeCookies = true, allowAnonymousRetry = true } = {}) {
+async function fetchBilibiliJson(endpointPath, { params = {}, signal, sourceUrl = "https://www.bilibili.com/", useWbi = false, includeCookies = true, allowAnonymousRetry = true, okCodes = [0] } = {}) {
   const headers = await getBilibiliRequestHeaders({ sourceUrl, includeCookies });
   const url = new URL(endpointPath, BILIBILI_API_BASE);
   let finalParams = { ...params };
@@ -454,10 +541,11 @@ async function fetchBilibiliJson(endpointPath, { params = {}, signal, sourceUrl 
       sourceUrl,
       useWbi,
       includeCookies: false,
-      allowAnonymousRetry: false
+      allowAnonymousRetry: false,
+      okCodes
     });
   }
-  if (Number(json?.code || 0) !== 0) {
+  if (!okCodes.includes(Number(json?.code || 0))) {
     throw new Error(`bilibili api error ${json?.code}: ${json?.message || "request failed"}`.trim());
   }
   return json?.data;
@@ -708,6 +796,55 @@ export async function getBilibiliPlayData({ bvid = "", cid = 0, qn = 127, signal
     },
     signal,
     sourceUrl: `https://www.bilibili.com/video/${normalizedBvid}`
+  });
+}
+
+// The TV page's feed: the home page's recommendations, the logged-in account's own
+// when there is one. Each page asks for the next batch, as the site's "换一换" does.
+export async function getBilibiliRecommendFeed({ page = 1, pageSize = 24, signal } = {}) {
+  const index = Math.max(1, Math.floor(Number(page) || 1));
+  const data = await fetchBilibiliJson("/x/web-interface/wbi/index/top/feed/rcmd", {
+    params: {
+      web_location: 1430650,
+      y_num: 4,
+      fresh_type: 4,
+      feed_version: "V8",
+      fresh_idx_1h: index,
+      fetch_row: 1 + (index - 1) * 3,
+      fresh_idx: index,
+      brush: index - 1,
+      homepage_ver: 1,
+      ps: Math.max(1, Math.min(30, Math.floor(Number(pageSize) || 24)))
+    },
+    signal,
+    sourceUrl: "https://www.bilibili.com/",
+    useWbi: true
+  });
+  return Array.isArray(data?.item) ? data.item : [];
+}
+
+// A video as one mp4, picture and sound together, the kind a browser's <video> plays
+// straight from Bilibili's CDN (720P without a login).
+export async function getBilibiliHtml5PlayUrl({ bvid = "", cid = 0, qn = 80, signal } = {}) {
+  const normalizedBvid = extractBilibiliVideoId(bvid);
+  const normalizedCid = Number(cid || 0);
+  if (!normalizedBvid || !normalizedCid) {
+    throw new Error("bvid and cid are required");
+  }
+  return fetchBilibiliJson("/x/player/wbi/playurl", {
+    params: {
+      bvid: normalizedBvid,
+      cid: normalizedCid,
+      qn,
+      fnval: 1,
+      fnver: 0,
+      fourk: 0,
+      platform: "html5",
+      high_quality: 1
+    },
+    signal,
+    sourceUrl: `https://www.bilibili.com/video/${normalizedBvid}`,
+    useWbi: true
   });
 }
 

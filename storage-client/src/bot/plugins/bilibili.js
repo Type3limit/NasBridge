@@ -5,13 +5,16 @@ import { setMaxListeners } from "node:events";
 import { createBotJobMessageId } from "../context.js";
 import {
   BILIBILI_USER_AGENT,
+  clearBilibiliAuth,
   extractBilibiliVideoId,
   generateBilibiliLoginQr,
-  getBilibiliLoggedInUser,
+  getBilibiliCookieStorePath,
   getBilibiliRequestHeaders,
   getBilibiliVideoBundleFromSource,
   normalizeBilibiliQuality,
-  pollBilibiliLoginQr
+  persistBilibiliAuth,
+  pollBilibiliLoginQr,
+  resolveBilibiliUserProfile
 } from "../tools/bilibiliApi.js";
 import { readChatHistoryDay } from "../tools/chatHistory.js";
 import { importFileIntoLibrary, triggerLibraryRescan } from "../tools/libraryImport.js";
@@ -21,8 +24,6 @@ import { createBotPlugin } from "./base.js";
 const ytDlpPath = process.env.YT_DLP_PATH || "yt-dlp";
 const bilibiliImportDir = process.env.BOT_BILIBILI_IMPORT_DIR ?? "";
 const bilibiliDownloadBackend = String(process.env.BOT_BILIBILI_DOWNLOAD_BACKEND || "playwright").trim().toLowerCase();
-const BILIBILI_AUTH_FILE_NAME = "bilibili-auth.json";
-const BILIBILI_COOKIE_FILE_NAME = "bilibili-cookies.json";
 const BILIBILI_QR_POLL_INTERVAL_MS = 2000;
 const BILIBILI_QR_LOGIN_TIMEOUT_MS = 10 * 60 * 1000;
 const BILIBILI_MEDIA_EXTENSION = /\.(mp4|mkv|webm|flv|mov|m4v|avi|ts|mpg|mpeg|m4s|m4a|mp3|ogg|opus|wav|flac)$/i;
@@ -111,89 +112,6 @@ function hasMeaningfulTriggerPayload(context = {}) {
     ? context.trigger.parsedArgs
     : {};
   return Object.keys(parsedArgs).some((key) => key !== "__actionLabel");
-}
-
-function getBilibiliCookieStorePath(appDataRoot = "") {
-  const explicit = String(process.env.BOT_BILIBILI_COOKIE_FILE || "").trim();
-  return explicit || path.join(String(appDataRoot || ""), BILIBILI_COOKIE_FILE_NAME);
-}
-
-function getBilibiliAuthStatePath(appDataRoot = "") {
-  return path.join(String(appDataRoot || ""), BILIBILI_AUTH_FILE_NAME);
-}
-
-async function readBilibiliAuthState(appDataRoot = "") {
-  try {
-    const raw = await fs.promises.readFile(getBilibiliAuthStatePath(appDataRoot), "utf8");
-    const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === "object" ? parsed : {};
-  } catch {
-    return {};
-  }
-}
-
-async function writeBilibiliAuthState(appDataRoot = "", payload = {}) {
-  await fs.promises.mkdir(String(appDataRoot || ""), { recursive: true });
-  await fs.promises.writeFile(getBilibiliAuthStatePath(appDataRoot), `${JSON.stringify(payload, null, 2)}\n`, "utf8");
-}
-
-async function persistBilibiliAuth(api, cookies = [], user = null) {
-  const cookieFilePath = getBilibiliCookieStorePath(api.appDataRoot);
-  await fs.promises.mkdir(path.dirname(cookieFilePath), { recursive: true });
-  await fs.promises.writeFile(cookieFilePath, `${JSON.stringify(cookies, null, 2)}\n`, "utf8");
-  const cookieMap = new Map(cookies.map((item) => [String(item?.name || ""), String(item?.value || "")]));
-  process.env.BOT_BILIBILI_COOKIE_FILE = cookieFilePath;
-  process.env.BOT_BILIBILI_COOKIE_HEADER = "";
-  process.env.BOT_BILIBILI_SESSDATA = cookieMap.get("SESSDATA") || "";
-  process.env.BOT_BILIBILI_BUVID3 = cookieMap.get("buvid3") || process.env.BOT_BILIBILI_BUVID3 || "";
-  process.env.BOT_BILIBILI_DEDEUSERID = cookieMap.get("DedeUserID") || "";
-  process.env.BOT_BILIBILI_BILI_JCT = cookieMap.get("bili_jct") || "";
-  await writeBilibiliAuthState(api.appDataRoot, {
-    isLoggedIn: true,
-    updatedAt: new Date().toISOString(),
-    cookieFilePath,
-    user: user && typeof user === "object" ? user : null
-  });
-  return cookieFilePath;
-}
-
-async function clearBilibiliAuth(api) {
-  const cookieFilePath = getBilibiliCookieStorePath(api.appDataRoot);
-  await Promise.all([
-    fs.promises.rm(cookieFilePath, { force: true }).catch(() => {}),
-    fs.promises.rm(getBilibiliAuthStatePath(api.appDataRoot), { force: true }).catch(() => {})
-  ]);
-  process.env.BOT_BILIBILI_COOKIE_FILE = "";
-  process.env.BOT_BILIBILI_COOKIE_HEADER = "";
-  process.env.BOT_BILIBILI_SESSDATA = "";
-  process.env.BOT_BILIBILI_BUVID3 = "";
-  process.env.BOT_BILIBILI_DEDEUSERID = "";
-  process.env.BOT_BILIBILI_BILI_JCT = "";
-}
-
-async function resolveBilibiliUserProfile(api) {
-  const remote = await getBilibiliLoggedInUser({ signal: api.signal });
-  if (remote) {
-    await writeBilibiliAuthState(api.appDataRoot, {
-      ...(await readBilibiliAuthState(api.appDataRoot)),
-      isLoggedIn: true,
-      updatedAt: new Date().toISOString(),
-      cookieFilePath: getBilibiliCookieStorePath(api.appDataRoot),
-      user: remote
-    });
-    return remote;
-  }
-  const cached = await readBilibiliAuthState(api.appDataRoot);
-  if (cached?.isLoggedIn) {
-    // Cookie has expired: remote check returned null despite local state saying logged-in.
-    // Mark the state as logged-out so future callers don't get a stale cached identity.
-    await writeBilibiliAuthState(api.appDataRoot, {
-      ...cached,
-      isLoggedIn: false,
-      updatedAt: new Date().toISOString()
-    }).catch(() => {});
-  }
-  return null;
 }
 
 function buildBilibiliAuthAction(label = "", action = "status", extraArgs = {}) {
