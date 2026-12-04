@@ -12,6 +12,8 @@ import { EquipmentVisual } from "../ui/OperationsDisplay";
 import { AiOrb } from "../fx/Glyphs";
 import { AgentStatus } from "./AgentStatus";
 import { buildAttachmentFileIndex, resolveAttachmentNode } from "./chatAttachments.js";
+import ChatEmojiPanel from "./ChatEmojiPanel";
+import { STICKER_PACKS, isStickerCard, stickerCard, stickerLabel } from "./stickers.js";
 
 const CHAT_ROOM_DIR_NAME = ".nas-chat-room";
 const CHAT_HISTORY_PREFIX = `${CHAT_ROOM_DIR_NAME}/history`;
@@ -25,13 +27,15 @@ const CHAT_CUSTOM_EMOJI_STORAGE_KEY = "nas-chat-custom-emojis";
 const CHAT_RECENT_EMOJI_STORAGE_KEY = "nas-chat-recent-emojis";
 const CHAT_CUSTOM_EMOJI_MAX_ITEMS = 24;
 const CHAT_CUSTOM_EMOJI_MAX_BYTES = 350 * 1024;
+const CHAT_RECENT_STICKER_STORAGE_KEY = "nas-chat-recent-stickers";
+const CHAT_RECENT_STICKER_MAX_ITEMS = 24;
+const CHAT_PICKER_TAB_STORAGE_KEY = "nas-chat-picker-tab";
 const EMOJI_CATEGORIES = {
-  recent: { label: "最近", emojis: [] },
-  smileys: { label: "表情", emojis: ["😀", "😁", "😂", "🤣", "🙂", "😉", "😊", "🥹", "😍", "😘", "😎", "🤔", "😮", "😴", "😭", "😡", "🥳", "🤯", "😇", "🤡", "😬", "🙃", "😋", "🤤"] },
-  gestures: { label: "手势", emojis: ["👍", "👎", "👏", "🙏", "💪", "👀", "🙌", "👌", "✌️", "🤝", "👋", "☝️", "🤟", "🫶", "✊", "🤞", "🫡", "🖐️"] },
-  hearts: { label: "氛围", emojis: ["🎉", "🔥", "❤️", "💯", "✨", "🌟", "🎵", "🎯", "✅", "❌", "⚡", "💡", "🎁", "🚀", "☕", "🌈", "💤", "📌"] }
+  recent: { label: "最近使用", emojis: [] },
+  smileys: { label: "表情", emojis: ["😀", "😁", "😂", "🤣", "😆", "😅", "🙂", "😉", "😊", "🥰", "😍", "😘", "😋", "😜", "🤪", "😎", "🤩", "🥳", "😏", "😌", "🤭", "🤫", "🤔", "🫠", "🥹", "🥲", "🥺", "😭", "😢", "😤", "😡", "🤯", "😱", "😳", "😮", "😬", "🙄", "😒", "😑", "😴", "🥱", "🤤", "😇", "🤗", "🤓", "🤡", "🙃", "😶"] },
+  gestures: { label: "手势", emojis: ["👍", "👎", "👏", "🙏", "💪", "👀", "🙌", "👌", "✌️", "🤝", "👋", "☝️", "🤟", "🫶", "✊", "👊", "🤞", "🫡", "🖐️", "🤙", "🫰", "🤌", "👉", "👈"] },
+  hearts: { label: "氛围", emojis: ["🎉", "🔥", "❤️", "💔", "💕", "💯", "✨", "🌟", "🎵", "🎯", "✅", "❌", "⚡", "💡", "🎁", "🚀", "☕", "🧋", "🍻", "🍉", "🍜", "🎂", "🌈", "💤", "💢", "💦", "📌", "🐳", "🐱", "🐶"] }
 };
-const DEFAULT_EMOJI_CATEGORY = "smileys";
 const EMOJI_CATEGORY_ORDER = ["recent", "smileys", "gestures", "hearts"];
 
 function parseChatBotInvocation(text = "") {
@@ -437,6 +441,60 @@ function saveRecentEmojis(items) {
     window.localStorage.setItem(CHAT_RECENT_EMOJI_STORAGE_KEY, JSON.stringify(items.slice(0, 18)));
   } catch {
   }
+}
+
+function loadRecentStickers() {
+  if (typeof window === "undefined") {
+    return [];
+  }
+  try {
+    const parsed = JSON.parse(window.localStorage.getItem(CHAT_RECENT_STICKER_STORAGE_KEY) || "[]");
+    const packs = new Set(STICKER_PACKS.map((pack) => pack.id));
+    return Array.isArray(parsed)
+      ? parsed.filter((item) => packs.has(item?.pack) && /^[A-Za-z0-9_-]{1,40}$/.test(String(item?.id || ""))).slice(0, CHAT_RECENT_STICKER_MAX_ITEMS)
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveRecentStickers(items) {
+  if (typeof window === "undefined") {
+    return;
+  }
+  try {
+    window.localStorage.setItem(CHAT_RECENT_STICKER_STORAGE_KEY, JSON.stringify(items.slice(0, CHAT_RECENT_STICKER_MAX_ITEMS)));
+  } catch {
+  }
+}
+
+// The picker opens on the tab last used: emoji, a sticker pack or the user's own.
+function loadPickerTab() {
+  if (typeof window === "undefined") {
+    return "emoji";
+  }
+  try {
+    const stored = window.localStorage.getItem(CHAT_PICKER_TAB_STORAGE_KEY) || "";
+    return stored === "custom" || STICKER_PACKS.some((pack) => pack.id === stored) ? stored : "emoji";
+  } catch {
+    return "emoji";
+  }
+}
+
+function savePickerTab(tab) {
+  if (typeof window === "undefined") {
+    return;
+  }
+  try {
+    window.localStorage.setItem(CHAT_PICKER_TAB_STORAGE_KEY, tab);
+  } catch {
+  }
+}
+
+// On a phone a sent sticker leaves the keyboard down; with a mouse the cursor
+// goes back to the message box.
+function hasFinePointer() {
+  return typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(pointer: fine)").matches;
 }
 
 function readFileAsDataUrl(file) {
@@ -860,6 +918,28 @@ function isEmojiOnly(text) {
   return Boolean(value) && EMOJI_ONLY.test(value);
 }
 
+// A sticker message: the picture alone, without a bubble; its caption when the
+// picture will not load.
+function ChatSticker({ card }) {
+  const [broken, setBroken] = useState(false);
+  if (broken) {
+    return <p className="chatStickerMissing">{stickerLabel(card)}</p>;
+  }
+  return (
+    <img
+      className="chatSticker"
+      src={card.imageUrl}
+      alt={card.title || "表情"}
+      title={card.title || ""}
+      loading="lazy"
+      decoding="async"
+      referrerPolicy="no-referrer"
+      draggable="false"
+      onError={() => setBroken(true)}
+    />
+  );
+}
+
 // A bot job still at work: its bubble carries the running beam.
 function isActiveStatusCard(message) {
   return message?.card?.type === "bot-status" && ["queued", "running", "info"].includes(String(message.card.status || ""));
@@ -885,7 +965,9 @@ function shouldCompactMessage(previous, current) {
 
 function summarizeMessage(message) {
   const text = String(message?.text || "").trim();
-  const cardText = [message?.card?.title, message?.card?.body].filter(Boolean).join(" · ");
+  const cardText = isStickerCard(message?.card)
+    ? stickerLabel(message.card)
+    : [message?.card?.title, message?.card?.body].filter(Boolean).join(" · ");
   const attachmentText = Array.isArray(message?.attachments) && message.attachments.length
     ? `附件: ${message.attachments.map((item) => item.name).join(", ")}`
     : "";
@@ -1157,9 +1239,10 @@ export default function ChatRoom({
   const [selectionMode, setSelectionMode] = useState(false);
   const [selectedMessageIds, setSelectedMessageIds] = useState([]);
   const [emojiPanelOpen, setEmojiPanelOpen] = useState(false);
-  const [activeEmojiCategory, setActiveEmojiCategory] = useState(DEFAULT_EMOJI_CATEGORY);
+  const [pickerTab, setPickerTab] = useState(() => loadPickerTab());
   const [customEmojis, setCustomEmojis] = useState(() => loadStoredCustomEmojis());
   const [recentEmojis, setRecentEmojis] = useState(() => loadRecentEmojis());
+  const [recentStickers, setRecentStickers] = useState(() => loadRecentStickers());
   const [queueExpanded, setQueueExpanded] = useState(false);
   const [saveToLibraryDraft, setSaveToLibraryDraft] = useState(null);
   const [savingToLibrary, setSavingToLibrary] = useState(false);
@@ -1312,6 +1395,14 @@ export default function ChatRoom({
   }, [recentEmojis]);
 
   useEffect(() => {
+    saveRecentStickers(recentStickers);
+  }, [recentStickers]);
+
+  useEffect(() => {
+    savePickerTab(pickerTab);
+  }, [pickerTab]);
+
+  useEffect(() => {
     if (!queuedFiles.length) {
       setQueueExpanded(false);
     }
@@ -1323,12 +1414,14 @@ export default function ChatRoom({
     }
     const updatePosition = () => {
       const rect = emojiTriggerRef.current?.getBoundingClientRect();
-      const popupRect = emojiPopupRef.current?.getBoundingClientRect();
+      // Its layout size: the opening spring scales it, and a measure taken
+      // mid-spring would shrink it a little more each time.
+      const popup = emojiPopupRef.current;
       if (!rect) {
         return;
       }
-      const popupWidth = Math.min(Math.round(popupRect?.width || 388), window.innerWidth - 24);
-      const popupHeight = Math.min(Math.round(popupRect?.height || 320), Math.min(Math.round(window.innerHeight * 0.52), 420));
+      const popupWidth = Math.min(Math.round(popup?.offsetWidth || 388), window.innerWidth - 24);
+      const popupHeight = Math.min(Math.round(popup?.offsetHeight || 320), Math.min(Math.round(window.innerHeight * 0.52), 420));
       const left = Math.max(12, Math.min(rect.left, window.innerWidth - popupWidth - 12));
       const preferredTop = rect.bottom + 8;
       const fallbackTop = rect.top - popupHeight - 8;
@@ -1343,15 +1436,21 @@ export default function ChatRoom({
         maxHeight: `${popupHeight}px`
       });
     };
+    // Scrolling inside the picker (its sticker grid) does not move it.
+    const handleScroll = (event) => {
+      if (!emojiPopupRef.current?.contains(event.target)) {
+        updatePosition();
+      }
+    };
     requestAnimationFrame(updatePosition);
     updatePosition();
     window.addEventListener("resize", updatePosition);
-    window.addEventListener("scroll", updatePosition, true);
+    window.addEventListener("scroll", handleScroll, true);
     return () => {
       window.removeEventListener("resize", updatePosition);
-      window.removeEventListener("scroll", updatePosition, true);
+      window.removeEventListener("scroll", handleScroll, true);
     };
-  }, [emojiPanelOpen, activeEmojiCategory, customEmojis.length, recentEmojis.length]);
+  }, [emojiPanelOpen]);
 
   useLayoutEffect(() => {
     if (!filePickerOpen || !filePickerTriggerRef.current || !filePickerRef.current || typeof window === "undefined") return;
@@ -2542,6 +2641,9 @@ export default function ChatRoom({
     if (message?.text) {
       lines.push(message.text);
     }
+    if (isStickerCard(message?.card)) {
+      lines.push(stickerLabel(message.card));
+    }
     if (Array.isArray(message?.attachments) && message.attachments.length) {
       lines.push(`附件: ${message.attachments.map((item) => item.name).join(", ")}`);
     }
@@ -2741,6 +2843,23 @@ export default function ChatRoom({
     }
   }
 
+  // A sticker goes at once as a message of its own; the draft stays as it is.
+  async function sendSticker(pack, sticker) {
+    setRecentStickers((prev) => [
+      { pack: pack.id, id: sticker.id, title: sticker.title },
+      ...prev.filter((item) => item.pack !== pack.id || item.id !== sticker.id)
+    ].slice(0, CHAT_RECENT_STICKER_MAX_ITEMS));
+    setEmojiPanelOpen(false);
+    await sendChatMessage({
+      textOverride: "",
+      queuedAssets: [],
+      card: stickerCard(pack, sticker),
+      clearDraftOnSuccess: false,
+      clearQueueOnSuccess: false,
+      focusComposer: hasFinePointer()
+    });
+  }
+
   async function copySelectedMessages() {
     if (!selectedMessages.length) {
       return;
@@ -2754,7 +2873,9 @@ export default function ChatRoom({
       queuedAssets = queuedFilesRef.current,
       clearDraftOnSuccess = true,
       clearQueueOnSuccess = true,
-      successMessage
+      successMessage,
+      card = null,
+      focusComposer = true
     } = options;
 
     if (!authToken) {
@@ -2763,7 +2884,7 @@ export default function ChatRoom({
     }
     const text = String(textOverride ?? draft).trim();
     const currentQueue = queuedAssets;
-    if (!text && !currentQueue.length) {
+    if (!text && !currentQueue.length && !card) {
       setComposerError("请输入消息或选择图片/视频");
       return false;
     }
@@ -2846,6 +2967,7 @@ export default function ChatRoom({
         historyPath,
         hostClientId: targetClientId,
         attachments,
+        card,
         author: {
           id: currentUser.id,
           displayName: currentUser.displayName,
@@ -2916,7 +3038,9 @@ export default function ChatRoom({
       }
       setLoadedDays((prev) => (prev.includes(dayKey) ? prev : [dayKey, ...prev]));
       loadedDaySetRef.current.add(dayKey);
-      composerInputRef.current?.focus();
+      if (focusComposer) {
+        composerInputRef.current?.focus();
+      }
       if (successMessage) {
         setMessage?.(successMessage, "success");
       }
@@ -3085,9 +3209,11 @@ export default function ChatRoom({
     }, 120);
   }
 
-  const visibleEmojiOptions = activeEmojiCategory === "recent"
-    ? recentEmojis
-    : EMOJI_CATEGORIES[activeEmojiCategory]?.emojis || EMOJI_CATEGORIES[DEFAULT_EMOJI_CATEGORY].emojis;
+  const emojiSections = EMOJI_CATEGORY_ORDER.map((key) => ({
+    key,
+    label: EMOJI_CATEGORIES[key].label,
+    emojis: key === "recent" ? recentEmojis : EMOJI_CATEGORIES[key].emojis
+  }));
 
   const renderedItems = useMemo(() => {
     const items = [];
@@ -3363,9 +3489,10 @@ export default function ChatRoom({
                 // Runs: the next message continues this one's run.
                 const joinNext = renderedItems[index + 1]?.compact === true;
                 const emojiOnly = !message.card && !message.attachments.length && isEmojiOnly(message.text);
+                const sticker = isStickerCard(message.card);
                 const arrived = arrivalCutoffRef.current !== null && (Date.parse(message.createdAt) || 0) > arrivalCutoffRef.current;
                 return (
-                  <div key={item.id} className={`chatMessageRow${mine ? " mine" : ""}${item.compact ? " compact" : ""}${joinNext ? " joinNext" : ""}${message.bot?.botId ? " bot" : ""}${emojiOnly ? " emojiOnly" : ""}${arrived ? " arrive" : ""}`} data-float={emojiOnly && arrived ? Array.from(message.text.trim())[0] : undefined} onContextMenu={(event) => openMessageContextMenu(event, message)}>
+                  <div key={item.id} className={`chatMessageRow${mine ? " mine" : ""}${item.compact ? " compact" : ""}${joinNext ? " joinNext" : ""}${message.bot?.botId ? " bot" : ""}${emojiOnly ? " emojiOnly" : ""}${sticker ? " sticker" : ""}${arrived ? " arrive" : ""}`} data-float={emojiOnly && arrived ? Array.from(message.text.trim())[0] : undefined} onContextMenu={(event) => openMessageContextMenu(event, message)}>
                     {selectionMode ? (
                       <div className="chatMessageSelectLane">
                         <button type="button" className={`chatMessageSelectToggle${selected ? " selected" : ""}`} aria-pressed={selected} onClick={() => toggleMessageSelection(message.id)}>
@@ -3386,7 +3513,7 @@ export default function ChatRoom({
                         />
                       )}
                     </div>
-                    <div className={`chatMessageCard${selected ? " selected" : ""}${message.card ? " dynamic" : ""}${isActiveStatusCard(message) ? " fxBeam" : ""}`}>
+                    <div className={`chatMessageCard${selected ? " selected" : ""}${message.card && !sticker ? " dynamic" : ""}${isActiveStatusCard(message) ? " fxBeam" : ""}`}>
                       <div className={`chatMessageActions ${mine ? "side-left" : "side-right"}`} onClick={(event) => event.stopPropagation()}>
                         {renderMessageActions(message)}
                       </div>
@@ -3398,7 +3525,7 @@ export default function ChatRoom({
                         </div>
                         {message.attachments.length ? <Badge appearance="outline" color="informative">{message.attachments.length} 个附件</Badge> : null}
                       </div>
-                      {renderMessageCardBody(message)}
+                      {sticker ? <ChatSticker card={message.card} /> : renderMessageCardBody(message)}
                       {shouldRenderStandaloneMessageText(message) ? <MarkdownBlock className="chatMarkdownBlock chatMessageText" text={message.text} /> : null}
                       {getDisplayAttachments(message).length ? (
                         <div className="chatAttachmentGrid">
@@ -3472,7 +3599,10 @@ export default function ChatRoom({
                   onPaste={handlePaste}
                   placeholder="Enter 发送，Shift+Enter 换行，也可直接粘贴截图或把图片视频拖到这里"
                   rows={3}
-                  disabled={!authToken || sending}
+                  // Read-only, not disabled, while a message goes: a disabled
+                  // box loses the cursor, and the next message waits on a click.
+                  readOnly={sending}
+                  disabled={!authToken}
                 />
                 {queuedFiles.length ? (
                   <div className="chatComposerQueueDock">
@@ -3612,7 +3742,7 @@ export default function ChatRoom({
                   />
                 </div>
                 <Button className="chatComposerIconButton" appearance="secondary" size="small" icon={<ArrowUploadRegular />} aria-label="添加媒体" title="添加媒体" onClick={() => fileInputRef.current?.click()} disabled={!hostClientId || sending} />
-                <Button className={`chatComposerIconButton send${draft.trim() || queuedFiles.length ? " ready" : ""}`} appearance="primary" size="small" icon={<SendRegular />} aria-label={sending ? "发送中" : "发送消息"} title={sending ? "发送中" : "发送消息"} onClick={handleSend} disabled={!authToken || sending} />
+                <Button className={`chatComposerIconButton send${draft.trim() || queuedFiles.length ? " ready" : ""}`} appearance="primary" size="small" icon={<SendRegular />} aria-label={sending ? "发送中" : "发送消息"} title={sending ? "发送中" : "发送消息"} onMouseDown={(event) => event.preventDefault()} onClick={handleSend} disabled={!authToken || sending} />
               </div>
 
               <div className="chatComposerToolbar compact">
@@ -3642,60 +3772,21 @@ export default function ChatRoom({
           document.body
         ) : null}
         {emojiPanelOpen && typeof document !== "undefined" ? createPortal(
-          <div ref={emojiPopupRef} className="chatEmojiPopup" style={emojiPopupStyle} onClick={(event) => event.stopPropagation()}>
-            <div className="chatEmojiSection">
-              <div className="chatEmojiSectionHeader compact tabs">
-                <div className="chatEmojiCategoryTabs">
-                  {EMOJI_CATEGORY_ORDER.map((categoryKey) => (
-                    <button
-                      key={categoryKey}
-                      type="button"
-                      className={`chatEmojiCategoryTab${activeEmojiCategory === categoryKey ? " active" : ""}`}
-                      onClick={() => setActiveEmojiCategory(categoryKey)}
-                    >
-                      {EMOJI_CATEGORIES[categoryKey].label}
-                    </button>
-                  ))}
-                </div>
-                <Text>点击插入到输入框</Text>
-              </div>
-              {visibleEmojiOptions.length ? (
-                <div className="chatEmojiGrid compact">
-                  {visibleEmojiOptions.map((emojiChar) => (
-                    <button key={`${activeEmojiCategory}-${emojiChar}`} type="button" className="chatEmojiButton compact" onClick={() => handleEmojiPick(emojiChar)}>
-                      {emojiChar}
-                    </button>
-                  ))}
-                </div>
-              ) : (
-                <div className="chatEmojiEmptyState">最近使用为空，先插入几个表情后这里会出现。</div>
-              )}
-            </div>
-            <div className="chatEmojiSection">
-              <div className="chatEmojiSectionHeader compact">
-                <div>
-                  <Caption1>自定义表情</Caption1>
-                  <Text>{customEmojis.length ? `已保存 ${customEmojis.length} 个` : "支持上传静态图片"}</Text>
-                </div>
-                <Button appearance="subtle" size="small" onClick={() => customEmojiInputRef.current?.click()} disabled={sending || customEmojis.length >= CHAT_CUSTOM_EMOJI_MAX_ITEMS}>上传</Button>
-              </div>
-              {customEmojis.length ? (
-                <div className="chatCustomEmojiGrid compact">
-                  {customEmojis.map((emojiItem) => (
-                    <div key={emojiItem.id} className="chatCustomEmojiCard compact">
-                      <button type="button" className="chatCustomEmojiButton compact" onClick={() => sendCustomEmoji(emojiItem)} title={emojiItem.name}>
-                        <img src={emojiItem.dataUrl} alt={emojiItem.name} />
-                      </button>
-                      <button type="button" className="chatCustomEmojiRemove" aria-label={`移除 ${emojiItem.name}`} onClick={() => removeCustomEmoji(emojiItem.id)}>
-                        <DismissRegular />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="chatEmojiEmptyState">上传后可像贴纸一样快速发送。</div>
-              )}
-            </div>
+          <div ref={emojiPopupRef} className="chatEmojiPopup chatPickerPopup" style={emojiPopupStyle} onClick={(event) => event.stopPropagation()}>
+            <ChatEmojiPanel
+              tab={pickerTab}
+              onTabChange={setPickerTab}
+              emojiSections={emojiSections}
+              onPickEmoji={handleEmojiPick}
+              recentStickers={recentStickers}
+              onSendSticker={sendSticker}
+              customEmojis={customEmojis}
+              onSendCustom={sendCustomEmoji}
+              onRemoveCustom={removeCustomEmoji}
+              onUploadCustom={() => customEmojiInputRef.current?.click()}
+              canUploadCustom={!sending && customEmojis.length < CHAT_CUSTOM_EMOJI_MAX_ITEMS}
+              busy={sending}
+            />
           </div>,
           document.body
         ) : null}
