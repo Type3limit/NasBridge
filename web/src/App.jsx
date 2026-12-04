@@ -72,7 +72,7 @@ import { ExplorerWall } from "./fx/CoverWall";
 import remarkGfm from "remark-gfm";
 
 const PreviewModal = lazy(() => import("./components/PreviewModal"));
-const TVStream = lazy(() => import("./components/TVStream"));
+const TVPage = lazy(() => import("./components/TVPage"));
 const AnimePage = lazy(() => import("./components/AnimePage"));
 const LazyChatRoom = lazy(() => import("./components/ChatRoom"));
 
@@ -1938,7 +1938,7 @@ export default function App() {
     { id: "terminals", label: "终端状态", code: "NODES", icon: <DesktopRegular />, meta: `${onlineCount}` },
     { id: "transfers", label: "传输队列", code: "TRANSIT", icon: <ArrowSwapRegular />, meta: `${visibleUploadJobs.length + downloadingCount}` },
     { id: "shares", label: "分享管理", code: "EXCHANGE", icon: <ShareRegular />, meta: `${shares.length}` },
-    { id: "tv", label: "TV直播", code: "BROADCAST", icon: <StreamRegular />, meta: "live" },
+    { id: "tv", label: "TV", code: "BROADCAST", icon: <StreamRegular />, meta: "bili" },
     { id: "anime", label: "番剧", code: "ANIME", icon: <VideoRegular />, meta: "bgm" },
     ...(user?.role === "admin"
       ? [
@@ -1993,8 +1993,8 @@ export default function App() {
     }
     if (activeWorkspaceTab === "tv") {
       return (
-        <Suspense fallback={<CubeLoader label="正在载入电视直播" />}>
-          <TVStream authToken={token} setMessage={setMessage} />
+        <Suspense fallback={<CubeLoader label="正在载入 TV" />}>
+          <TVPage p2p={p2p} clients={clients} user={user} onToast={setMessage} />
         </Suspense>
       );
     }
@@ -5078,8 +5078,8 @@ export default function App() {
     if (activeWorkspaceTab === "overview") return renderOverviewPage();
     if (activeWorkspaceTab === "tv") {
       return (
-        <Suspense fallback={<CubeLoader label="正在载入电视直播" />}>
-          <TVStream authToken={token} setMessage={setMessage} />
+        <Suspense fallback={<CubeLoader label="正在载入 TV" />}>
+          <TVPage p2p={p2p} clients={clients} user={user} onToast={setMessage} />
         </Suspense>
       );
     }

@@ -255,18 +255,9 @@ body:has(.toastViewport) .previewOverlay .previewModal { height: calc(100dvh - m
 .chatBotExampleChip:hover, .chatContextMenuItem:hover { background: var(--surface-hover); }
 .chatDynamicCard.status-failed, .chatBotChildJob.status-failed { color: var(--danger); border-color: var(--danger); background: var(--danger-bg); }
 .chatDynamicCard.status-completed, .chatBotChildJob.status-completed { border-color: var(--success); background: var(--success-bg); }
-.tvStream { border: 1px solid var(--stroke); background: var(--surface); border-radius: 2px; }
-.tvStreamRoot { border: 1px solid var(--stroke); background: var(--surface); }
 .tvWorkspacePage { border: 1px solid var(--stroke); background: var(--surface); }
 .moduleHeading { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 24px; border-bottom: 1px solid var(--stroke); flex-shrink: 0; }
 .moduleHeading h2 { font-size: 23px; line-height: 1.3; font-weight: 800; margin: 0 0 8px; }.moduleHeading p { font-size: 12px; line-height: 1.6; color: var(--text-soft); margin: 0; }.moduleHeading .monoLabel { color: var(--text-faint); font-size: 9px; }
-.tvWorkspacePage .tvStreamRoot { flex: 1; min-height: 0; border: 0; }
-.tvPlayerArea { background: var(--surface); color: var(--text); }.tvEmptyState { color: var(--text-soft); }
-.tvSidebar, .tvSourcePanel, .tvChannelList { background: var(--surface-muted); color: var(--text); border-color: var(--stroke); }
-.tvModeTab, .tvGroupHeader, .tvChannelItem, .tvSubSourceItem { color: var(--text-soft); border-color: var(--stroke); }
-.tvModeTabActive, .tvChannelItemActive, .tvChannelItem:hover, .tvModeTab:hover { background: var(--accent-bg) !important; color: var(--accent) !important; border-color: var(--accent); }
-.tvBtnPrimary { background: var(--accent-solid); color: var(--on-accent); border-color: var(--accent-solid); }
-.tvSidebarToggle { color: var(--text); background: var(--surface-muted); border-color: var(--stroke); }
 .animePage { background: var(--surface); color: var(--text); border: 1px solid var(--stroke); }
 .animePageTabBar { padding: 14px 24px; background: var(--surface-muted); border-bottom: 1px solid var(--stroke); }
 .animePageTab, .animeDayTab, .animeSearchInput { color: var(--text-soft); border-color: var(--stroke); background: var(--surface-muted); border-radius: 2px; }
@@ -424,9 +415,6 @@ html, body { margin: 0; padding: 0; width: 100%; box-sizing: border-box; }
 .transferTerminal { display: flex; flex-direction: column; gap: 12px; padding: 20px 26px; border: 1px solid var(--stroke); background: var(--surface-muted); flex-shrink: 0; min-width: 180px; }.transferTerminal > span { font: 9px Consolas, monospace; letter-spacing: 2px; color: var(--accent); }.transferTerminal strong { font-size: 20px; }.transferTerminal small { font-size: 11px; color: var(--text-soft); }
 .transferTracks { flex: 1; max-width: 300px; min-width: 70px; height: 90px; display: flex; flex-direction: column; justify-content: center; gap: 18px; position: relative; }.transferTracks i { height: 1px; width: 100%; background: repeating-linear-gradient(90deg, var(--stroke-strong), var(--stroke-strong) 10px, transparent 10px, transparent 15px); }.transferTracks span { position: absolute; top: -6px; width: 100%; text-align: center; font: 8px Consolas, monospace; letter-spacing: 1px; color: var(--text-faint); }.transferDisplay.running .transferTracks i { background: repeating-linear-gradient(90deg, var(--accent), var(--accent) 10px, transparent 10px, transparent 15px); animation: transferFlow 2s linear infinite; }
 .animeDayBtn.active { color: var(--on-accent); background: var(--accent-solid); }.animeMain { display: flex; flex-direction: column; min-height: 0; }
-.tvEmptyIcon { color: var(--stroke-strong); }.tvEmptyState { gap: 16px; }
-.tvPlayerArea { position: relative; isolation: isolate; }.tvPlayerArea::before { content: ""; position: absolute; inset: 0; background: linear-gradient(var(--surface) 10%, transparent 60%), url("./assets/machine-hall.webp") center / cover; opacity: .15; z-index: -1; pointer-events: none; }
-.tvPlayerWrapper { background: #090b0a; color: #f3f4ed; }
 .chatRoomBody { grid-template-columns: minmax(0, 1fr) 210px; padding: 0; gap: 0; }
 .chatTimeline { padding: 20px 24px; background: repeating-linear-gradient(0deg, transparent, transparent 47px, var(--grid-line) 47px, var(--grid-line) 48px), var(--surface-muted); }
 .chatSignalPanel { position: relative; isolation: isolate; display: flex; flex-direction: column; padding: 24px 20px; background: var(--surface); border-left: 1px solid var(--stroke); gap: 16px; overflow: hidden; }

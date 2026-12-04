@@ -1,0 +1,106 @@
+/* TV: Bilibili's recommendations (TVPage.jsx). On a wide screen the list scrolls in the
+   page; a chosen video then takes the left and the list runs down the right. */
+.tvHeading { flex-wrap: wrap; gap: 16px 24px; }
+.tvHeadActions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.tvPage .obsAction { display: inline-flex; align-items: center; justify-content: center; height: 38px; padding: 0 16px; font-size: 13px; text-decoration: none; white-space: nowrap; }
+.tvPage .obsAction:disabled { opacity: .45; cursor: default; }
+.tvAccount {
+  display: inline-flex; align-items: center; gap: 9px; height: 38px; box-sizing: border-box; padding: 0 14px 0 4px;
+  border: 1px solid var(--glass-edge); border-radius: 999px; background: var(--glass-soft); color: var(--text-soft); font-size: 13px; white-space: nowrap;
+}
+.tvAccount img, .tvAccountBlank { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; }
+.tvAccountBlank { display: grid; place-items: center; background: var(--surface-hover); color: var(--text-faint); font: 700 13px var(--font-sans); }
+.tvAccount b { color: var(--text); font-weight: 600; }
+
+.tvBody { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 24px 28px 8px; scrollbar-gutter: stable; }
+.tvGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); gap: 24px 18px; margin: 0; padding: 0; list-style: none; transition: opacity .2s ease; }
+.tvGrid.dim { opacity: .45; }
+
+.tvCard { display: flex; flex-direction: column; gap: 10px; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.tvCardCover { position: relative; display: block; flex: none; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 14px; background: var(--surface); box-shadow: 0 0 0 1px var(--glass-edge); transition: box-shadow .2s ease; }
+.tvCardCover img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform .35s ease; }
+.tvCard:hover .tvCardCover img { transform: scale(1.045); }
+.tvCard:focus-visible { outline: none; }
+.tvCard:focus-visible .tvCardCover, .tvCard.active .tvCardCover { box-shadow: 0 0 0 2px var(--accent-solid); }
+.tvCardTime { position: absolute; right: 8px; bottom: 8px; padding: 1px 7px; border-radius: 6px; background: rgba(0, 0, 0, .62); color: #fff; font: 600 12px/1.5 var(--font-sans); font-variant-numeric: tabular-nums; }
+.tvCardNow { position: absolute; left: 8px; top: 8px; padding: 1px 9px; border-radius: 999px; background: var(--accent-solid); color: var(--on-accent); font: 600 11px/1.6 var(--font-sans); }
+.tvCardText { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.tvCardTitle { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; color: var(--text); font: 600 14px/1.45 var(--font-sans); }
+.tvCard:hover .tvCardTitle { color: var(--accent-solid); }
+.tvCardMeta { overflow: hidden; color: var(--text-faint); font-size: 12px; white-space: nowrap; text-overflow: ellipsis; }
+.tvCardReason { margin-right: 6px; padding: 0 5px; border: 1px solid color-mix(in srgb, var(--accent-solid) 55%, transparent); border-radius: 4px; color: var(--accent-solid); font-size: 11px; }
+
+/* Cards standing in while the node answers. */
+.tvCard.ghost { cursor: default; }
+.tvCard.ghost .tvCardCover, .tvGhostLine { background: linear-gradient(100deg, var(--surface) 40%, var(--surface-hover) 50%, var(--surface) 60%) 0 0 / 300% 100%; animation: tvShimmer 1.6s linear infinite; }
+.tvGhostLine { display: block; height: 12px; border-radius: 6px; }
+.tvGhostLine.short { width: 55%; }
+@keyframes tvShimmer { to { background-position: -150% 0; } }
+
+.tvNotice { max-width: 520px; margin: 9vh auto; color: var(--text-soft); font-size: 14px; line-height: 1.75; text-align: center; }
+.tvNotice h3 { margin: 0 0 8px; color: var(--text); font: 650 19px var(--font-sans); }
+.tvNotice p { margin: 0 0 18px; }
+.tvMore { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; min-height: 84px; color: var(--text-faint); font-size: 13px; }
+
+/* The chosen video. */
+.tvWatch { margin-bottom: 30px; }
+.tvScreen { position: relative; aspect-ratio: 16 / 9; max-height: calc(100dvh - 330px); min-height: 200px; margin: 0 auto; overflow: hidden; border-radius: 18px; background: #000; box-shadow: 0 0 0 1px var(--glass-edge), 0 30px 60px -32px rgba(0, 0, 0, .85); }
+.tvScreen video { position: absolute; inset: 0; width: 100%; height: 100%; background: #000; }
+.tvScreenPoster { position: absolute; inset: -12px; width: calc(100% + 24px); height: calc(100% + 24px); object-fit: cover; filter: blur(6px) brightness(.5); }
+.tvScreenNote { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; color: #fff; font-size: 14px; text-align: center; }
+.tvScreenNote p { max-width: 30em; margin: 0; line-height: 1.6; }
+.tvScreenActions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.tvSpinner { width: 30px; height: 30px; border: 3px solid rgba(255, 255, 255, .25); border-top-color: #fff; border-radius: 50%; animation: tvSpin .9s linear infinite; }
+.tvSpinner.dark { border-color: rgba(0, 0, 0, .12); border-top-color: rgba(0, 0, 0, .55); }
+@keyframes tvSpin { to { transform: rotate(360deg); } }
+.tvStageInfo { padding: 18px 4px 0; }
+.tvStageInfo h3 { margin: 0; color: var(--text); font: 650 20px/1.4 var(--font-sans); overflow-wrap: anywhere; }
+.tvStageMeta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 10px 0 0; color: var(--text-soft); font-size: 13px; }
+.tvStageMeta img { width: 24px; height: 24px; margin-right: -6px; border-radius: 50%; object-fit: cover; }
+.tvStageAuthor { color: var(--text); font-weight: 600; }
+.tvStageQuality { padding: 0 6px; border: 1px solid var(--glass-edge-strong); border-radius: 4px; font-size: 12px; }
+.tvStageActions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+
+@media (min-width: 1100px) {
+  .tvBody.watching { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); gap: 28px; align-items: start; }
+  .tvBody.watching .tvWatch { position: sticky; top: 0; margin: 0; }
+  .tvBody.watching .tvGrid { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .tvBody.watching .tvCard { flex-direction: row; gap: 12px; }
+  .tvBody.watching .tvCardCover { width: 168px; border-radius: 10px; }
+  .tvBody.watching .tvCardTitle { font-size: 13px; }
+}
+
+/* The scan-to-sign-in dialog: the code stays black on white, whatever the theme. */
+.tvLoginBackdrop { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 20px; background: rgba(6, 8, 14, .55); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.tvLogin {
+  width: min(380px, 100%); box-sizing: border-box; padding: 26px 26px 22px; border: 1px solid var(--glass-edge); border-radius: 22px;
+  background: var(--glass-strong); -webkit-backdrop-filter: blur(24px) saturate(1.4); backdrop-filter: blur(24px) saturate(1.4);
+  box-shadow: inset 0 1px 0 var(--glass-shine), 0 30px 80px rgba(0, 0, 0, .45); color: var(--text-soft); font-size: 13px; line-height: 1.65; text-align: center;
+}
+.tvLogin h3 { margin: 0 0 8px; color: var(--text); font: 650 19px var(--font-sans); }
+.tvLogin p { margin: 0; }
+.tvLoginCode { position: relative; display: grid; place-items: center; width: 220px; height: 220px; margin: 18px auto 12px; overflow: hidden; border-radius: 14px; background: #fff; }
+.tvQr { display: block; width: 100%; height: 100%; }
+.tvLoginOver { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 16px; background: rgba(255, 255, 255, .92); color: #16181f; font-size: 14px; }
+.tvLoginStatus { min-height: 1.65em; margin-bottom: 14px !important; }
+
+/* Phone: the page scrolls as a whole; the playing video stays at the top of the screen. */
+.obsApp .tacMobile .tvWorkspacePage.tvPage { overflow: hidden; overflow: clip; }
+.mobilePageContent .tvHeading { padding-bottom: 16px; }
+.mobilePageContent .tvBody { overflow: visible; padding: 16px 14px 4px; }
+.mobilePageContent .tvGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 10px; }
+.mobilePageContent .tvCard { gap: 8px; }
+.mobilePageContent .tvCardCover { border-radius: 10px; }
+.mobilePageContent .tvCardTitle { font-size: 13px; }
+.mobilePageContent .tvWatch { display: contents; }
+/* Stuck at the very top: the page's scroll box keeps 14px of padding there (obsidian.css). */
+.mobilePageContent .tvScreen { position: sticky; top: -14px; z-index: 3; max-height: none; margin: -16px -14px 0; border-radius: 0; }
+.mobilePageContent .tvStageInfo { padding: 14px 0 22px; }
+.mobilePageContent .tvStageInfo h3 { font-size: 16px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .tvCardCover img, .tvGrid { transition: none; }
+  .tvCard:hover .tvCardCover img { transform: none; }
+  .tvCard.ghost .tvCardCover, .tvGhostLine { animation: none; }
+  .tvSpinner { animation-duration: 2.4s; }
+}

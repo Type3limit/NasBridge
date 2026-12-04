@@ -436,16 +436,6 @@
 @media (prefers-reduced-motion: reduce) { .fxCdGhostDisc { animation: none; } }
 .fxCdCaption strong { font: 700 15px var(--tac-font-display); color: var(--text); }
 
-/* ---- TV standby helix (ChannelHelix, lqf6134) -------------------------- */
-.fxHelix { --fx-helix-r: 220px; --fx-yaw: 0deg; position: relative; display: grid; place-items: center; width: 100%; height: calc(var(--fx-height) + 150px); max-height: 100%; min-height: 340px; overflow: hidden; perspective: 1100px; cursor: grab; user-select: none; touch-action: pan-y; }
-.fxHelix.fxDragging { cursor: grabbing; }
-/* The player area centres a shrink-wrapped empty state; let it span the width so the helix has room. */
-.tvEmptyState:has(> .fxHelix) { align-self: stretch; }
-.fxHelixSpine { position: relative; width: 0; height: 0; transform-style: preserve-3d; transform: rotateX(-12deg) rotateY(var(--fx-yaw)); }
-.fxHelixItem { position: absolute; left: -58px; top: -17px; display: flex; align-items: center; gap: 6px; width: 116px; height: 34px; padding: 0 8px; border: 1px solid var(--stroke-strong); background: var(--surface-strong); color: var(--text); font: 600 11px var(--tac-font-display); cursor: pointer; backface-visibility: hidden; transition: border-color .2s, background .2s; }
-.fxHelixItem img { flex-shrink: 0; width: 32px; height: 22px; object-fit: contain; pointer-events: none; }
-.fxHelixItem span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fxHelixItem:hover, .fxHelixItem:focus-visible { outline: none; border-color: var(--accent-solid); background: var(--surface); }
 .fxDither { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; pointer-events: none; }
 
 @media (max-width: 760px) {
@@ -462,7 +452,6 @@
   .fxWallFeature { gap: 18px; padding: 16px; border-radius: 22px; }
   .fxWallTitle { font-size: 20px; }
   .fxWallActions .fxWallPrimary, .fxWallActions .fxTonightPrimary, .fxWallActions .fxTonightSecondary { height: 36px; padding: 0 16px; }
-  .fxHelix { --fx-helix-r: 150px; min-height: 300px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .fxWallTile, .fxPoster, .fxCd, .fxCdRig, .fxCdDisc { transition: none; }

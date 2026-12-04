@@ -10,7 +10,7 @@ const TABS = [
   { id: "overview", label: "概览", icon: <AppsListRegular /> },
   { id: "explorer", label: "文件", icon: <FolderOpenRegular /> },
   { id: "chat",     label: "聊天", icon: <ChatRegular /> },
-  { id: "tv",       label: "直播", icon: <StreamRegular /> },
+  { id: "tv",       label: "TV", icon: <StreamRegular /> },
   { id: "more",     label: "更多", icon: <MoreHorizontalRegular /> },
 ];
 

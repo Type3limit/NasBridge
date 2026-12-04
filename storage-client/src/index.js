@@ -10,6 +10,7 @@ import WebSocket from "ws";
 import wrtcPkg from "@roamhq/wrtc";
 import { createBotRuntime } from "./bot/index.js";
 import { createGlobalMusicPlayer } from "./musicPlayer.js";
+import { createBilibiliTv } from "./bilibiliTv.js";
 import { createBotJobMessageId } from "./bot/context.js";
 import { scanFiles, safeJoin } from "./fsIndex.js";
 import { getEffectiveMultimodalModel, getEffectiveTextModel, readAiModelSettings } from "./bot/plugins/ai-chat/services/modelSettings.js";
@@ -178,6 +179,7 @@ const state = {
 
 let botRuntime = null;
 let globalMusicPlayer = null;
+let bilibiliTv = null;
 const syncReceiver = createSyncReceiver({ storageRoot, syncFiles });
 const syncGroupManager = createSyncGroupManager({ storageRoot, api, clientId: () => state.clientId, iceServers, syncFiles, log: logWarn, sendSignal: (targetId, payload) => {
   if (state.ws?.readyState !== WebSocket.OPEN) throw new Error('Signaling is offline');
@@ -863,6 +865,17 @@ async function ensureGlobalMusicPlayer() {
   });
   await globalMusicPlayer.init();
   return globalMusicPlayer;
+}
+
+// Bilibili for the web's TV page; it signs in with the bot's account (bot/tools/bilibiliApi.js).
+function ensureBilibiliTv() {
+  if (!bilibiliTv) {
+    bilibiliTv = createBilibiliTv({
+      appDataRoot: botAppDataRoot,
+      logger: (...args) => logInfo("[bilibili-tv]", ...args)
+    });
+  }
+  return bilibiliTv;
 }
 
 async function getAvailableFfmpegEncoders() {
@@ -3901,7 +3914,7 @@ function wireDataChannel(channel, remotePeerId = "unknown-peer") {
 
     const message = JSON.parse(event.data);
 
-    if (isSharePeer(remotePeerId) && ["put-file-cancel", "put-file-start", "put-file-end", "delete-file", "rename-file", "delete-folder", "rename-folder", "create-folder", "append-chat-message", "get-bot-catalog", "invoke-bot", "get-bot-job", "get-bot-job-log", "cancel-bot-job", "get-music-player-state", "search-music-candidates", "enqueue-music-track", "enqueue-music-selection", "control-music-player", "qq-music-login"].includes(message.type)) {
+    if (isSharePeer(remotePeerId) && ["put-file-cancel", "put-file-start", "put-file-end", "delete-file", "rename-file", "delete-folder", "rename-folder", "create-folder", "append-chat-message", "get-bot-catalog", "invoke-bot", "get-bot-job", "get-bot-job-log", "cancel-bot-job", "get-music-player-state", "search-music-candidates", "enqueue-music-track", "enqueue-music-selection", "control-music-player", "qq-music-login", "bilibili-tv"].includes(message.type)) {
       safeSend(JSON.stringify({ type: "error", requestId: message.requestId, message: "share link is read-only" }), "share-read-only");
       return;
     }
@@ -3929,6 +3942,18 @@ function wireDataChannel(channel, remotePeerId = "unknown-peer") {
       } catch (error) {
         safeSend(JSON.stringify({ type: "error", requestId: message.requestId, message: error.message }), `${message.type}-error`);
       }
+      return;
+    }
+
+    if (message.type === "bilibili-tv") {
+      // Failures go back in the result, not as "error": the web would take that for a broken connection.
+      let response;
+      try {
+        response = await ensureBilibiliTv().handleControlMessage(message);
+      } catch (error) {
+        response = { type: "bilibili-tv-result", requestId: message.requestId, action: message.action, error: error.message };
+      }
+      safeSend(JSON.stringify(response), message.type);
       return;
     }
 
